@@ -696,6 +696,7 @@ class Client {
             402 => 'QUOTA_EXCEEDED',
             429 => 'RATE_LIMIT_EXCEEDED',
             502 => 'UPSTREAM_GENERATION_ERROR',
+            503 => 'SERVICE_UNAVAILABLE',
         ];
         return isset( $map[ $status ] ) ? $map[ $status ] : 'API_ERROR';
     }

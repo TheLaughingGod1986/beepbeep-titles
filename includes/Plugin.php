@@ -272,7 +272,7 @@ class Plugin {
                     /* translators: 1: post title, 2: error message */
                     __( 'OpptiAI Titles could not auto-generate SEO for “%1$s”: %2$s', 'beepbeep-titles' ),
                     $post->post_title,
-                    $result->get_error_message()
+                    UserFacingErrors::notice_detail( $result )
                 ),
                 'warning'
             );

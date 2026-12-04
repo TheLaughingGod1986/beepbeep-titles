@@ -3,6 +3,96 @@
  * the App and the generation drawer so both react consistently.
  */
 
+import { __ } from '@wordpress/i18n';
+
+/** Toast title for a provider / 5xx outage. */
+export const PROVIDER_UNAVAILABLE_TITLE = __( "Couldn't generate right now", 'beepbeep-titles' );
+
+/** Marketing copy for a provider / 5xx outage when the line is shown alone. */
+export const PROVIDER_UNAVAILABLE_MESSAGE = __( "Couldn't generate right now. Please try again later.", 'beepbeep-titles' );
+
+/** Body when the title is already visible, so the line does not repeat. */
+export const PROVIDER_UNAVAILABLE_RETRY = __( 'Please try again later.', 'beepbeep-titles' );
+
+/**
+ * True when the failure is the AI provider or an upstream 5xx, not the
+ * site's own plan (402 / QUOTA_EXCEEDED stays a paywall).
+ *
+ * Accepts an ApiError or a job item ({ code, errorCode, status }).
+ *
+ * @param {{code?:string, errorCode?:string, status?:number}|null|undefined} err
+ * @returns {boolean}
+ */
+export function isProviderFailure( err ) {
+    if ( ! err ) {
+        return false;
+    }
+    const status = Number( err.status || 0 );
+    if ( status >= 500 && status <= 599 ) {
+        return true;
+    }
+    const raw = err.code || err.errorCode || '';
+    const code = String( raw ).toUpperCase().replace( /-/g, '_' );
+    if ( code.indexOf( 'UPSTREAM_' ) === 0 ) {
+        return true;
+    }
+    return [
+        'PROVIDER_RATE_LIMITED',
+        'SERVICE_UNAVAILABLE',
+        'SERVER_ERROR',
+        'INTERNAL_ERROR',
+    ].includes( code );
+}
+
+/**
+ * Drawer / notice sentence for a failed generation. Never returns a raw
+ * error code. Provider and 5xx failures use the marketing copy.
+ *
+ * @param {{code?:string, errorCode?:string, status?:number, error?:string, message?:string}|null|undefined} err
+ * @returns {string}
+ */
+export function userFacingGenerationMessage( err ) {
+    if ( isProviderFailure( err ) ) {
+        return PROVIDER_UNAVAILABLE_MESSAGE;
+    }
+    const text = String( err?.error || err?.message || '' ).trim();
+    if ( ! text || looksLikeErrorCode( text ) ) {
+        return __( "Couldn't generate. Please try again later.", 'beepbeep-titles' );
+    }
+    return text;
+}
+
+/**
+ * Drawer-row sentence. When the headline already shows
+ * PROVIDER_UNAVAILABLE_TITLE, return only the retry clause so the
+ * title is not repeated. Standalone uses (mixed-batch rows, Autopilot,
+ * REST) still go through userFacingGenerationMessage.
+ *
+ * @param {{code?:string, errorCode?:string, status?:number, error?:string, message?:string}|null|undefined} err
+ * @param {{ titleVisible?: boolean }} [opts]
+ * @returns {string}
+ */
+export function userFacingGenerationRowMessage( err, { titleVisible } = {} ) {
+    if ( titleVisible && isProviderFailure( err ) ) {
+        return PROVIDER_UNAVAILABLE_RETRY;
+    }
+    return userFacingGenerationMessage( err );
+}
+
+/** True when a string is a bare machine code rather than a sentence. */
+export function looksLikeErrorCode( text ) {
+    return /^[A-Z][A-Z0-9_]{2,}$/.test( String( text ).trim() );
+}
+
+function providerUnavailableToast() {
+    return {
+        message: PROVIDER_UNAVAILABLE_TITLE,
+        sub: PROVIDER_UNAVAILABLE_RETRY,
+        icon: 'alert',
+        tone: 'warn',
+    };
+}
+
 /** Returns the Paywall trigger for a quota error, or null if not a paywall. */
 export function paywallTrigger( err ) {
     switch ( err?.code ) {
@@ -130,6 +220,9 @@ export function errorToast( err ) {
                 tone: 'warn',
             };
         default:
+            if ( isProviderFailure( err ) ) {
+                return providerUnavailableToast();
+            }
             return { message: 'Couldn\'t reach the generator', sub: 'Please try again in a moment.', icon: 'alert', tone: 'warn' };
     }
 }

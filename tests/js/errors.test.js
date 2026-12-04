@@ -10,6 +10,7 @@ const {
 	errorToast,
 	isProviderFailure,
 	userFacingGenerationMessage,
+	userFacingGenerationRowMessage,
 	PROVIDER_UNAVAILABLE_TITLE,
 	PROVIDER_UNAVAILABLE_MESSAGE,
 	PROVIDER_UNAVAILABLE_RETRY,
@@ -60,6 +61,7 @@ describe( 'isProviderFailure', () => {
 		expect( isProviderFailure( { code: 'QUOTA_EXCEEDED', status: 402 } ) ).toBe( false );
 		expect( isProviderFailure( { code: 'DAILY_QUOTA_EXCEEDED' } ) ).toBe( false );
 		expect( isProviderFailure( { code: 'RATE_LIMIT_EXCEEDED', status: 429 } ) ).toBe( false );
+		expect( isProviderFailure( { code: 'INVALID_LICENSE', status: 401 } ) ).toBe( false );
 		expect( isProviderFailure( { code: 'OFFLINE' } ) ).toBe( false );
 		expect( isProviderFailure( null ) ).toBe( false );
 	} );
@@ -113,5 +115,28 @@ describe( 'userFacingGenerationMessage', () => {
 			.toBe( 'Generation did not complete for this page.' );
 		expect( userFacingGenerationMessage( { errorCode: 'WRITE_FAILED', error: 'WRITE_FAILED' } ) )
 			.toBe( "Couldn't generate. Please try again later." );
+	} );
+} );
+
+describe( 'userFacingGenerationRowMessage', () => {
+	test( 'uses only the retry clause when the provider title is already visible', () => {
+		expect( userFacingGenerationRowMessage( { errorCode: 'UPSTREAM_RATE_LIMITED' }, { titleVisible: true } ) )
+			.toBe( PROVIDER_UNAVAILABLE_RETRY );
+		expect( userFacingGenerationRowMessage( { errorCode: 'UPSTREAM_RATE_LIMITED' }, { titleVisible: true } ) )
+			.not.toBe( PROVIDER_UNAVAILABLE_MESSAGE );
+	} );
+
+	test( 'keeps the full sentence when the title is not already shown', () => {
+		expect( userFacingGenerationRowMessage( { errorCode: 'UPSTREAM_RATE_LIMITED' } ) )
+			.toBe( PROVIDER_UNAVAILABLE_MESSAGE );
+		expect( userFacingGenerationRowMessage( { errorCode: 'UPSTREAM_RATE_LIMITED' }, { titleVisible: false } ) )
+			.toBe( PROVIDER_UNAVAILABLE_MESSAGE );
+	} );
+
+	test( 'does not rewrite a license error when the title is visible', () => {
+		expect( userFacingGenerationRowMessage(
+			{ code: 'INVALID_LICENSE', error: 'A valid license is required for title generation.', status: 401 },
+			{ titleVisible: true }
+		) ).toBe( 'A valid license is required for title generation.' );
 	} );
 } );

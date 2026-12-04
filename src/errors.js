@@ -62,6 +62,23 @@ export function userFacingGenerationMessage( err ) {
     return text;
 }
 
+/**
+ * Drawer-row sentence. When the headline already shows
+ * PROVIDER_UNAVAILABLE_TITLE, return only the retry clause so the
+ * title is not repeated. Standalone uses (mixed-batch rows, Autopilot,
+ * REST) still go through userFacingGenerationMessage.
+ *
+ * @param {{code?:string, errorCode?:string, status?:number, error?:string, message?:string}|null|undefined} err
+ * @param {{ titleVisible?: boolean }} [opts]
+ * @returns {string}
+ */
+export function userFacingGenerationRowMessage( err, { titleVisible } = {} ) {
+    if ( titleVisible && isProviderFailure( err ) ) {
+        return PROVIDER_UNAVAILABLE_RETRY;
+    }
+    return userFacingGenerationMessage( err );
+}
+
 /** True when a string is a bare machine code rather than a sentence. */
 export function looksLikeErrorCode( text ) {
     return /^[A-Z][A-Z0-9_]{2,}$/.test( String( text ).trim() );

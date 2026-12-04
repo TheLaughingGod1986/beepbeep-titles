@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Icon, Button, Progress, PageAvatar } from '../components';
 import { generateSingle, submitJob, updatePage } from '../api';
 import { pollUntilComplete } from '../jobs';
-import { isPaywall, needsAccount, errorToast, userFacingGenerationMessage, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_RETRY } from '../errors';
+import { isPaywall, needsAccount, errorToast, isProviderFailure, userFacingGenerationRowMessage, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_RETRY } from '../errors';
 import { contentSubtitle } from '../contentType';
 import { __ } from '@wordpress/i18n';
 import { internalLinkingNextAudit } from '../quota';
@@ -205,22 +205,32 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
     const failedCount = results.filter( r => r.status === 'failed' ).length;
     const hasFailures = allDone && failedCount > 0;
     const noneSucceeded = allDone && successfulCount === 0;
+    // Provider headline/footer only when every failure is a provider
+    // failure. A 401 license error, or a mix of reasons, keeps the
+    // 1.0.32 "No pages improved" heading.
+    const providerOutage = noneSucceeded
+        && results.length > 0
+        && results.every( ( r ) => r.status === 'failed' && isProviderFailure( r ) );
     const revealedIds = new Set( results.map( r => r.postId ) );
     const upcoming   = !allDone ? pages.find( p => !revealedIds.has( p.id ) ) : null;
 
     const headlinePrimary = allDone
-        ? noneSucceeded
+        ? providerOutage
             ? PROVIDER_UNAVAILABLE_TITLE
-            : hasFailures
-                ? `${successfulCount} of ${total} pages improved`
-                : `${successfulCount} page${successfulCount === 1 ? '' : 's'} processed`
+            : noneSucceeded
+                ? 'No pages improved'
+                : hasFailures
+                    ? `${successfulCount} of ${total} pages improved`
+                    : `${successfulCount} page${successfulCount === 1 ? '' : 's'} processed`
         : `${done} of ${total} complete`;
 
-    const completionLabel = noneSucceeded
+    const completionLabel = providerOutage
         ? ''
-        : hasFailures
-            ? 'Completed with issues'
-            : 'Pass complete';
+        : noneSucceeded
+            ? 'Generation failed'
+            : hasFailures
+                ? 'Completed with issues'
+                : 'Pass complete';
 
     const remaining = total - done;
     const footerStatus = allDone
@@ -268,12 +278,13 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                 </div>
 
                 <div style={{ padding: '10px 22px', borderBottom: '1px solid var(--hairline)' }}>
-                    <Progress value={noneSucceeded ? 0 : done} max={total} tone={noneSucceeded || hasFailures ? 'warn' : allDone ? 'ok' : 'primary'} height={6}/>
+                    <Progress value={providerOutage ? 0 : done} max={total} tone={noneSucceeded || hasFailures ? 'warn' : allDone ? 'ok' : 'primary'} height={6}/>
                 </div>
 
                 <div aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '4px 22px 12px' }}>
                     {results.map( ( r, i ) => (
                         <GenResultRow key={r.key} result={r} index={i} last={i === results.length - 1 && phase !== 'thinking'}
+                            providerTitleVisible={providerOutage}
                             onEntitlement={onEntitlement} onApiError={onApiError} onToast={onToast}/>
                     ) )}
                     {phase === 'thinking' && upcoming && (
@@ -289,7 +300,7 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                         <>
                             <div style={{ fontSize: 12, color: noneSucceeded || hasFailures ? 'var(--warn-ink)' : 'var(--ok-ink)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                                 <Icon name={noneSucceeded || hasFailures ? 'alert' : 'trend'} size={13}/>
-                                {noneSucceeded ? (
+                                {providerOutage ? (
                                     <span>{PROVIDER_UNAVAILABLE_RETRY}</span>
                                 ) : hasFailures ? (
                                     <span><strong>{successfulCount} succeeded</strong> · {failedCount} need{failedCount === 1 ? 's' : ''} retry</span>
@@ -314,7 +325,7 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
     );
 };
 
-const GenResultRow = ({ result, index, last, onEntitlement, onApiError, onToast }) => {
+const GenResultRow = ({ result, index, last, providerTitleVisible, onEntitlement, onApiError, onToast }) => {
     const [title, setTitle]   = useState( result.title );
     const [meta, setMeta]     = useState( result.meta );
     const [status, setStatus] = useState( result.status );
@@ -396,7 +407,7 @@ const GenResultRow = ({ result, index, last, onEntitlement, onApiError, onToast 
                         <div style={{ marginTop: 6 }}>
                             <div style={{ padding: '10px 12px', background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm)', fontSize: 12, color: 'var(--danger-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <Icon name="alert" size={13}/>
-                                <span>{userFacingGenerationMessage( result )}</span>
+                                <span>{userFacingGenerationRowMessage( result, { titleVisible: providerTitleVisible } )}</span>
                             </div>
                             <div style={{ marginTop: 6 }}>
                                 <Button variant="ghost" size="sm" icon="refresh" disabled={busy !== 'idle'} onClick={handleRetry}>

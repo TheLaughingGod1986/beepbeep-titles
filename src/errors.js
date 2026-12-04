@@ -8,8 +8,11 @@ import { __ } from '@wordpress/i18n';
 /** Toast title for a provider / 5xx outage. */
 export const PROVIDER_UNAVAILABLE_TITLE = __( "Couldn't generate right now", 'beepbeep-titles' );
 
-/** Marketing copy for a provider / 5xx outage. Never include a raw code. */
+/** Marketing copy for a provider / 5xx outage when the line is shown alone. */
 export const PROVIDER_UNAVAILABLE_MESSAGE = __( "Couldn't generate right now. Please try again later.", 'beepbeep-titles' );
+
+/** Body when the title is already visible, so the line does not repeat. */
+export const PROVIDER_UNAVAILABLE_RETRY = __( 'Please try again later.', 'beepbeep-titles' );
 
 /**
  * True when the failure is the AI provider or an upstream 5xx, not the
@@ -67,7 +70,7 @@ export function looksLikeErrorCode( text ) {
 function providerUnavailableToast() {
     return {
         message: PROVIDER_UNAVAILABLE_TITLE,
-        sub: PROVIDER_UNAVAILABLE_MESSAGE,
+        sub: PROVIDER_UNAVAILABLE_RETRY,
         icon: 'alert',
         tone: 'warn',
     };

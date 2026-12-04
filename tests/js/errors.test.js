@@ -12,6 +12,7 @@ const {
 	userFacingGenerationMessage,
 	PROVIDER_UNAVAILABLE_TITLE,
 	PROVIDER_UNAVAILABLE_MESSAGE,
+	PROVIDER_UNAVAILABLE_RETRY,
 } = require( '../../src/errors' );
 
 describe( 'paywallTrigger', () => {
@@ -91,10 +92,12 @@ describe( 'errorToast', () => {
 	test( 'provider and 5xx errors use the marketing copy and hide the raw code', () => {
 		const toast = errorToast( { code: 'UPSTREAM_RATE_LIMITED', status: 503, message: 'exceeded your current quota' } );
 		expect( toast.message ).toBe( PROVIDER_UNAVAILABLE_TITLE );
-		expect( toast.sub ).toBe( PROVIDER_UNAVAILABLE_MESSAGE );
+		expect( toast.sub ).toBe( PROVIDER_UNAVAILABLE_RETRY );
+		expect( toast.sub ).toBe( 'Please try again later.' );
+		expect( toast.sub ).not.toBe( PROVIDER_UNAVAILABLE_MESSAGE );
 		expect( JSON.stringify( toast ) ).not.toMatch( /UPSTREAM_RATE_LIMITED/ );
 		expect( JSON.stringify( toast ) ).not.toMatch( /quota/i );
-		expect( errorToast( { code: 'provider_rate_limited', status: 503 } ).sub ).toBe( PROVIDER_UNAVAILABLE_MESSAGE );
+		expect( errorToast( { code: 'provider_rate_limited', status: 503 } ).sub ).toBe( PROVIDER_UNAVAILABLE_RETRY );
 		expect( errorToast( { code: 'SERVICE_UNAVAILABLE', status: 503 } ).message ).toBe( PROVIDER_UNAVAILABLE_TITLE );
 	} );
 } );

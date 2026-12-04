@@ -19,7 +19,7 @@ jest.mock( '../../src/api', () => {
 
 const api = require( '../../src/api' );
 const { GenerationDrawer } = require( '../../src/modals/GenerationDrawer' );
-const { PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_MESSAGE } = require( '../../src/errors' );
+const { PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_MESSAGE, PROVIDER_UNAVAILABLE_RETRY } = require( '../../src/errors' );
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,6 +60,7 @@ describe( 'provider failure state', () => {
 
 		expect( text ).toContain( PROVIDER_UNAVAILABLE_TITLE );
 		expect( text ).toContain( PROVIDER_UNAVAILABLE_MESSAGE );
+		expect( text ).toContain( PROVIDER_UNAVAILABLE_RETRY );
 		expect( text ).not.toMatch( /UPSTREAM_RATE_LIMITED/ );
 		expect( text ).not.toMatch( /quota/i );
 		expect( text ).not.toContain( 'All missing' );
@@ -71,7 +72,7 @@ describe( 'provider failure state', () => {
 		expect( props.onToast ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				message: PROVIDER_UNAVAILABLE_TITLE,
-				sub: PROVIDER_UNAVAILABLE_MESSAGE,
+				sub: PROVIDER_UNAVAILABLE_RETRY,
 			} )
 		);
 		expect( JSON.stringify( props.onToast.mock.calls ) ).not.toMatch( /UPSTREAM_RATE_LIMITED/ );
@@ -95,6 +96,7 @@ describe( 'provider failure state', () => {
 
 		expect( text ).toContain( PROVIDER_UNAVAILABLE_TITLE );
 		expect( text ).toContain( PROVIDER_UNAVAILABLE_MESSAGE );
+		expect( text ).toContain( PROVIDER_UNAVAILABLE_RETRY );
 		expect( text ).not.toMatch( /UPSTREAM_RATE_LIMITED/ );
 		expect( text ).not.toContain( '3 pages processed' );
 		expect( text ).not.toContain( 'Pass complete' );

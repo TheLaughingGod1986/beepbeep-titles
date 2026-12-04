@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Icon, Button, Progress, PageAvatar } from '../components';
 import { generateSingle, submitJob, updatePage } from '../api';
 import { pollUntilComplete } from '../jobs';
-import { isPaywall, needsAccount, errorToast, userFacingGenerationMessage, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_MESSAGE } from '../errors';
+import { isPaywall, needsAccount, errorToast, userFacingGenerationMessage, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_RETRY } from '../errors';
 import { contentSubtitle } from '../contentType';
 import { __ } from '@wordpress/i18n';
 import { internalLinkingNextAudit } from '../quota';
@@ -290,7 +290,7 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                             <div style={{ fontSize: 12, color: noneSucceeded || hasFailures ? 'var(--warn-ink)' : 'var(--ok-ink)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                                 <Icon name={noneSucceeded || hasFailures ? 'alert' : 'trend'} size={13}/>
                                 {noneSucceeded ? (
-                                    <span>{PROVIDER_UNAVAILABLE_MESSAGE}</span>
+                                    <span>{PROVIDER_UNAVAILABLE_RETRY}</span>
                                 ) : hasFailures ? (
                                     <span><strong>{successfulCount} succeeded</strong> · {failedCount} need{failedCount === 1 ? 's' : ''} retry</span>
                                 ) : (

@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, Button } from '../components';
 import { Modal } from './Modal';
 import { SameEmailNote } from '../components/SameEmailNote';
-import { isLimitHitTrigger, limitHitHeadline, limitHitBody, limitHitReset, SEE_PLANS_LABEL } from '../limitHit';
+import { isLimitHitTrigger, limitHitHeadline, limitHitBody, limitHitReset, allowanceHasCreditsLeft, SEE_PLANS_LABEL } from '../limitHit';
 import { fetchPlans, getInitialData } from '../api';
 import { getUsdPlan, getUsdPriceId } from '../billingPlansCatalog';
 import {
@@ -165,7 +165,13 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
 
     // Allowance used up (monthly or daily): limit-hit copy, with the page count
     // from the local scan. A 1-credit shortfall keeps its own message.
-    const limitHit = ! featureGate && isLimitHitTrigger( trigger ) && ! showInsufficient;
+    // Limit copy only for a limit trigger whose allowance is really used up.
+    // A voluntary 'upgrade' trigger, or a limit trigger while credits remain,
+    // keeps the normal upgrade copy and the checkout button.
+    const limitHit = ! featureGate
+        && isLimitHitTrigger( trigger )
+        && ! showInsufficient
+        && ! allowanceHasCreditsLeft( entitlement, trigger );
     const limitBody  = limitHit ? limitHitBody( stats?.needs_attention, trigger ) : '';
     const limitReset = limitHit ? limitHitReset( trigger ) : '';
     const seePlans = () => {
@@ -284,7 +290,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     </Button>
                     <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-3)', margin: '8px 0 0', lineHeight: 1.5 }}>
                         {!proAvailable && !needsSignIn
-                            ? 'This plan is being updated. Please try again shortly or contact support.'
+                            ? 'This plan is being updated. Please try again later or contact support.'
                             : needsSignIn
                                 ? __( 'Create an account or sign in, then carry on to checkout with the plan you chose.', 'opptiai-titles' )
                                 : 'Adds remote AI generation credits. All local plugin features remain available on every service plan.' }
@@ -426,13 +432,6 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     )}
                 </div>
 
-                {/* ── Section 5: Social proof ── */}
-                <div className="beepti-pw__section" style={{ padding: '18px 40px 32px', marginTop: 16, borderTop: '1px solid var(--hairline)', textAlign: 'center' }}>
-                    <div aria-hidden="true" style={{ fontSize: 14, letterSpacing: 2, color: '#F59E0B', marginBottom: 6 }}>★★★★★</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-3)', lineHeight: 1.5, maxWidth: 460, margin: '0 auto' }}>
-                        Trusted by WordPress site owners, bloggers and WooCommerce stores to automate SEO optimisation.
-                    </div>
-                </div>
             </div>
         </Modal>
     );

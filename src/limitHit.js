@@ -4,6 +4,7 @@
  * title), never hard-coded. No wait time is promised.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { creditsPerPage, hasDailyCap } from './quota';
 
 /** True for the two triggers that mean "the allowance is used up". */
 export function isLimitHitTrigger( trigger ) {
@@ -16,11 +17,8 @@ export function limitHitHeadline( trigger ) {
         : __( "You've used this month's generations", 'opptiai-titles' );
 }
 
-/** Body line with the page count, or '' when the count is unknown or zero. Daily limit: '' (headline only). */
-export function limitHitBody( pagesNeeding, trigger ) {
-    if ( trigger === 'daily-limit' ) {
-        return '';
-    }
+/** Body line with the page count, or '' when the count is unknown or zero. Monthly and daily share it. */
+export function limitHitBody( pagesNeeding ) {
     const n = Number( pagesNeeding );
     if ( ! Number.isFinite( n ) || n < 1 ) {
         return '';
@@ -45,3 +43,56 @@ export function limitHitReset( trigger ) {
 }
 
 export const SEE_PLANS_LABEL = __( 'See plans', 'opptiai-titles' );
+
+
+/** Trigger for a voluntary upgrade click (header pill, Settings, Library). Never a limit trigger. */
+export const UPGRADE_TRIGGER = 'upgrade';
+
+function finiteOrNull( value ) {
+    if ( value === null || value === undefined || value === '' ) {
+        return null;
+    }
+    const n = Number( value );
+    return Number.isFinite( n ) ? n : null;
+}
+
+/**
+ * Credits left for the allowance a limit trigger talks about, or null when
+ * unknown. Daily limit: today's remaining when the wallet has a daily cap.
+ * Monthly limit: the shared monthly wallet.
+ */
+export function allowanceRemaining( entitlement, trigger ) {
+    // Signed out, the plugin's placeholder quota has daily_remaining 0, which
+    // is not a real daily limit. Only a connected wallet's daily cap counts.
+    if ( trigger === 'daily-limit' && entitlement?.connected !== false && hasDailyCap( entitlement ) ) {
+        const daily = finiteOrNull( entitlement?.daily_remaining );
+        if ( daily !== null ) {
+            return daily;
+        }
+    }
+    if ( ! entitlement ) {
+        return null;
+    }
+    const monthly = finiteOrNull( entitlement.credits_remaining );
+    if ( monthly !== null ) {
+        return monthly;
+    }
+    const limit = finiteOrNull( entitlement.monthly_limit );
+    const used = finiteOrNull( entitlement.monthly_used );
+    if ( limit !== null && used !== null ) {
+        return Math.max( 0, limit - used );
+    }
+    return null;
+}
+
+/**
+ * True when the allowance is known to cover at least one page. A limit
+ * trigger with credits left must not show used-up copy.
+ */
+export function allowanceHasCreditsLeft( entitlement, trigger ) {
+    const left = allowanceRemaining( entitlement, trigger );
+    if ( left === null ) {
+        return false;
+    }
+    return left >= creditsPerPage( entitlement );
+}

@@ -14,6 +14,7 @@ import { getInitialData, fetchQuota, fetchPages, fetchActivity, runScan, normali
 import { paywallTrigger, errorToast, checkoutErrorToast, guestNeedsAccountToast } from './errors';
 import { createCheckoutFlow } from './checkoutFlow';
 import { hasDailyCap, isPaidPlan, autopilotToggleGate } from './quota';
+import { UPGRADE_TRIGGER } from './limitHit';
 import { usePaywallGate } from './hooks/usePaywallGate';
 import { resolveAllowedTab } from './navigation';
 import { recordCheckoutAttempt, recordCheckoutSuccess, recordCheckoutFailure } from './billingTelemetry';
@@ -930,7 +931,7 @@ export default function App() {
                     accountEmail={accountEmail}
                     settings={settings}
                     connected={connected}
-                    onUpgrade={() => openCreditsPaywall( exhaustedTrigger )}
+                    onUpgrade={() => openCreditsPaywall( UPGRADE_TRIGGER )}
                     onBuyCredits={handleBuyCredits}
                     onManageBilling={handleManageBilling}
                     onToast={setToast}
@@ -973,7 +974,7 @@ export default function App() {
                 onHelp={() => { track( 'help_opened' ); setHelpOpen( true ); }}
                 onConnect={() => openConnect( 'register' )}
                 onSignIn={() => openConnect( 'password' )}
-                onUpgrade={() => openCreditsPaywall( exhaustedTrigger )}
+                onUpgrade={() => openCreditsPaywall( UPGRADE_TRIGGER )}
             >
                 <PlanPendingNotice status={planState} onDismiss={() => setPlanState( null )}/>
                 {consentCard.show && (
@@ -1003,7 +1004,7 @@ export default function App() {
                         onGenerate={openGenSingle}
                         onGuestGenerate={openGuestGen}
                         onBulkGenerate={openBulk}
-                        onUpgrade={() => openCreditsPaywall( exhaustedTrigger )}
+                        onUpgrade={() => openCreditsPaywall( UPGRADE_TRIGGER )}
                     />
                 </div>
             </WPChrome>

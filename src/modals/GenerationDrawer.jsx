@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Icon, Button, Progress, PageAvatar } from '../components';
 import { generateSingle, submitJob, updatePage } from '../api';
 import { pollUntilComplete } from '../jobs';
-import { isPaywall, needsAccount, errorToast, isProviderFailure, userFacingGenerationRowMessage, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_RETRY } from '../errors';
+import { isPaywall, needsAccount, errorToast, isProviderFailure, userFacingGenerationRowMessage, isRateLimitError, RATE_LIMIT_TITLE, RATE_LIMIT_MESSAGE, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_RETRY } from '../errors';
 import { contentSubtitle } from '../contentType';
 import { __ } from '@wordpress/i18n';
 import { internalLinkingNextAudit } from '../quota';
@@ -48,7 +48,7 @@ const itemToResult = ( item, pageById ) => {
         title:     item.title ?? '',
         meta:      item.meta ?? '',
         error:     item.error ?? '',
-        errorCode: item.errorCode ?? '',
+        errorCode: item.errorCode ?? item.error_code ?? '',
     };
 };
 
@@ -424,7 +424,14 @@ const GenResultRow = ({ result, index, last, providerTitleVisible, onEntitlement
                         <div style={{ marginTop: 6 }}>
                             <div style={{ padding: '10px 12px', background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm)', fontSize: 12, color: 'var(--danger-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <Icon name="alert" size={13}/>
-                                <span>{userFacingGenerationRowMessage( result, { titleVisible: providerTitleVisible } )}</span>
+                                {isRateLimitError( result ) ? (
+                                    <span>
+                                        <strong style={{ display: 'block' }}>{RATE_LIMIT_TITLE}</strong>
+                                        <span>{RATE_LIMIT_MESSAGE}</span>
+                                    </span>
+                                ) : (
+                                    <span>{userFacingGenerationRowMessage( result, { titleVisible: providerTitleVisible } )}</span>
+                                )}
                             </div>
                             <div style={{ marginTop: 6 }}>
                                 <Button variant="ghost" size="sm" icon="refresh" disabled={busy !== 'idle'} onClick={handleRetry}>

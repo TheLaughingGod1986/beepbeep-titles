@@ -18,7 +18,7 @@ describe( 'limit-hit copy', () => {
 		expect( lh.limitHitBody( 1 ) ).toBe( '1 page on this site still needs a better title. A paid plan covers the rest.' );
 		expect( lh.limitHitBody( 0 ) ).toBe( '' );
 		expect( lh.limitHitBody( undefined ) ).toBe( '' );
-		expect( lh.limitHitBody( 12, 'daily-limit' ) ).toBe( '' );
+		expect( lh.limitHitBody( 12, 'daily-limit' ) ).toBe( '12 pages on this site still need better titles. A paid plan covers the rest.' );
 		expect( lh.limitHitBody( 12, 'monthly-limit' ) ).toBe( '12 pages on this site still need better titles. A paid plan covers the rest.' );
 	} );
 

@@ -312,7 +312,7 @@ const PlanCard = ({ isPro, planName = 'Growth', monthlyUsed, monthlyLimit, pct, 
                     <Pill tone={isPro ? 'primary' : 'neutral'}>{isPro ? planName : 'Free'}</Pill>
                 </div>
                 <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.45 }}>
-                    {monthlyLimit} AI service credits per cycle · shared across your OpptiAI plugins · usable manually, in bulk, or with Autopilot.
+                    {isPro ? `${ monthlyLimit } AI service credits per cycle` : 'AI credits each month'} · shared across your OpptiAI plugins · usable manually, in bulk, or with Autopilot.
                 </div>
             </div>
             <div style={{ flexShrink: 0, maxWidth: 260 }}>
@@ -627,7 +627,7 @@ const ContactSupport = ({ user, onToast }) => {
             onToast?.( { message: 'Message sent', sub: res?.message || 'Support will get back to you by email.', icon: 'check', tone: 'ok' } );
             setMessage( '' );
         } catch ( err ) {
-            onToast?.( { message: "Couldn't send your message", sub: err?.message || 'Please try again shortly.', icon: 'alert', tone: 'warn' } );
+            onToast?.( { message: "Couldn't send your message", sub: err?.message || 'Please try again later.', icon: 'alert', tone: 'warn' } );
         } finally {
             setSending( false );
         }

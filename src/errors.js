@@ -44,6 +44,19 @@ export function isProviderFailure( err ) {
     ].includes( code );
 }
 
+/** True for the site's own HTTP 429 (RATE_LIMIT_EXCEEDED), not a provider 503. */
+export function isRateLimitError( err ) {
+    if ( ! err ) {
+        return false;
+    }
+    const code = String( err.code || err.errorCode || '' ).toUpperCase().replace( /-/g, '_' );
+    if ( code === 'RATE_LIMIT_EXCEEDED' ) {
+        return true;
+    }
+    // A poll item's `status` is 'failed', so only a numeric HTTP status counts.
+    return Number( err.httpStatus ?? 0 ) === 429 || ( typeof err.status === 'number' && err.status === 429 );
+}
+
 /**
  * Drawer / notice sentence for a failed generation. Never returns a raw
  * error code. Provider and 5xx failures use the marketing copy.
@@ -54,6 +67,10 @@ export function isProviderFailure( err ) {
 export function userFacingGenerationMessage( err ) {
     if ( isProviderFailure( err ) ) {
         return PROVIDER_UNAVAILABLE_MESSAGE;
+    }
+    if ( isRateLimitError( err ) ) {
+        // Plugin copy only: the backend 429 text promises a wait time.
+        return RATE_LIMIT_MESSAGE;
     }
     const text = String( err?.error || err?.message || '' ).trim();
     if ( ! text || looksLikeErrorCode( text ) ) {
@@ -85,11 +102,12 @@ export function looksLikeErrorCode( text ) {
 }
 
 /** Rate limit (HTTP 429) for generation and checkout. States no wait time. */
+export const RATE_LIMIT_TITLE = __( 'Too many requests', 'opptiai-titles' );
 export const RATE_LIMIT_MESSAGE = __( 'Too many requests right now. Please try again later.', 'opptiai-titles' );
 
 export function rateLimitToast() {
     return {
-        message: __( 'Too many requests', 'opptiai-titles' ),
+        message: RATE_LIMIT_TITLE,
         sub: RATE_LIMIT_MESSAGE,
         icon: 'info',
         tone: 'warn',

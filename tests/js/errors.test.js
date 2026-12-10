@@ -140,3 +140,20 @@ describe( 'userFacingGenerationRowMessage', () => {
 		) ).toBe( 'A valid license is required for title generation.' );
 	} );
 } );
+
+describe( '429 drawer row copy', () => {
+	const { isRateLimitError, RATE_LIMIT_TITLE } = require( '../../src/errors' );
+
+	test( 'a 429 uses the plugin copy, never the backend wait-time text', () => {
+		const err = { errorCode: 'RATE_LIMIT_EXCEEDED', error: 'Please wait a few minutes before trying again.' };
+		expect( isRateLimitError( err ) ).toBe( true );
+		expect( RATE_LIMIT_TITLE ).toBe( 'Too many requests' );
+		expect( userFacingGenerationRowMessage( err ) ).toBe( 'Too many requests right now. Please try again later.' );
+		expect( userFacingGenerationMessage( { code: 'RATE_LIMIT_EXCEEDED', status: 429, message: 'Please wait a few minutes.' } ) ).not.toMatch( /minute/ );
+	} );
+
+	test( 'provider 503 UPSTREAM_RATE_LIMITED is not the 429 copy', () => {
+		expect( isRateLimitError( { errorCode: 'UPSTREAM_RATE_LIMITED', status: 503 } ) ).toBe( false );
+		expect( isRateLimitError( { status: 'failed' } ) ).toBe( false );
+	} );
+} );

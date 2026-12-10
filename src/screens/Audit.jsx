@@ -3,7 +3,6 @@ import { QUOTA_DEFAULTS } from '../quota';
 import { PageShell } from '../ui';
 import { auditStatusMessage } from '../auditStatus';
 
-const EST_GAIN = '12–18%';
 
 const metricValue = ( ready, value ) => ( ready ? String( value ) : '\u2013' );
 
@@ -193,7 +192,7 @@ const SiteAuditPreviewCard = ({ ready, total, fixCount, missingTitle, missingMet
 
 const SearchOpportunityCard = () => (
     <Card padding={0} style={{ marginBottom: 28, overflow: 'hidden', borderColor: 'var(--primary-border)' }}>
-        <div style={{ padding: '22px 24px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 20, background: 'linear-gradient(135deg,#F8FAFF 0%,#EEF4FF 100%)' }}>
+        <div style={{ padding: '22px 24px', display: 'grid', alignItems: 'center', background: 'linear-gradient(135deg,#F8FAFF 0%,#EEF4FF 100%)' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
                 <span style={{
                     width: 40, height: 40, borderRadius: 10,
@@ -210,10 +209,6 @@ const SearchOpportunityCard = () => (
                         Actual results vary depending on ranking position, search intent and existing metadata quality.
                     </p>
                 </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, marginBottom: 4 }}>Typical uplift</div>
-                <div className="mono tnum" style={{ fontSize: 34, fontWeight: 700, color: 'var(--primary-ink)', letterSpacing: '-0.035em', whiteSpace: 'nowrap' }}>+{EST_GAIN}</div>
             </div>
         </div>
     </Card>
@@ -263,7 +258,6 @@ const SerpOverviewCard = ({ ready, fixCount, missingTitle, missingMeta }) => (
             { label: 'Pages missing meta description', value: metricValue( ready, missingMeta ), tone: 'warn' },
             { label: 'Pages missing SEO title', value: metricValue( ready, missingTitle ), tone: 'warn' },
             { label: 'Pages needing review', value: metricValue( ready, fixCount ), tone: 'primary' },
-            { label: 'Typical CTR improvement', value: `+${ EST_GAIN }`, tone: 'ok' },
         ]}
     />
 );

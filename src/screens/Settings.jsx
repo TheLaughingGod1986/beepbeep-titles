@@ -4,12 +4,13 @@ import { enabled as telemetryEnabled, setTelemetryEnabled } from '../telemetry';
 import { Icon, Card, Pill, Button, Progress, Toggle, Divider } from '../components';
 import { Input, PageShell, Textarea, Row } from '../ui';
 import { Modal } from '../modals/Modal';
+import { SameEmailNote } from '../components/SameEmailNote';
 import { saveSettings, setLicense, clearLicense, submitSupport } from '../api';
 import { creditUsageRows } from '../usage';
 import { QUOTA_DEFAULTS, usageCreditsLabel, USAGE_CREDITS_FOOTNOTE, isPaidPlan, planDisplayName } from '../quota';
 
 // Copy: swap here when Marketing sends new wording.
-const USAGE_STATS_LABEL = () => __( 'Share usage stats with OpptiAI', 'beepbeep-titles' );
+const USAGE_STATS_LABEL = () => __( 'Share usage stats with OpptiAI', 'opptiai-titles' );
 
 const formatResetDate = value => {
     if ( ! value ) return 'Not available';
@@ -112,7 +113,7 @@ export const SettingsScreen = ({
             setTelemetryEnabled( stored );
         } catch ( e ) {
             setUsageStats( prev );
-            if ( onToast ) onToast( { message: __( 'Failed to save preferences', 'beepbeep-titles' ), icon: 'alert', tone: 'warn' } );
+            if ( onToast ) onToast( { message: __( 'Failed to save preferences', 'opptiai-titles' ), icon: 'alert', tone: 'warn' } );
         }
     };
 
@@ -251,10 +252,10 @@ export const SettingsScreen = ({
 
             <ContactSupport user={user} onToast={onToast}/>
 
-            <SettingsSection title={__( 'Privacy', 'beepbeep-titles' )} eyebrow={__( 'Usage stats', 'beepbeep-titles' )}>
+            <SettingsSection title={__( 'Privacy', 'opptiai-titles' )} eyebrow={__( 'Usage stats', 'opptiai-titles' )}>
                 <SettingsRow
                     label={USAGE_STATS_LABEL()}
-                    desc={__( 'Sends which features you use and when a request fails, so we can fix problems. Off until you turn it on.', 'beepbeep-titles' )}
+                    desc={__( 'Sends which features you use and when a request fails, so we can fix problems. Off until you turn it on.', 'opptiai-titles' )}
                     right={<Toggle on={usageStats} onChange={handleUsageStats}/>}
                     last
                 />
@@ -314,11 +315,14 @@ const PlanCard = ({ isPro, planName = 'Growth', monthlyUsed, monthlyLimit, pct, 
                     {monthlyLimit} AI service credits per cycle · shared across your OpptiAI plugins · usable manually, in bulk, or with Autopilot.
                 </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                <Button variant="secondary" size="sm" icon="zap" onClick={onBuyCredits}>Buy credits</Button>
-                {isPro
-                    ? <Button variant="secondary" size="sm" icon="external" onClick={onManageBilling}>Manage billing</Button>
-                    : <Button variant="pro" size="sm" icon="crown" onClick={onUpgrade}>View Growth plan</Button>}
+            <div style={{ flexShrink: 0, maxWidth: 260 }}>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                    <Button variant="secondary" size="sm" icon="zap" onClick={onBuyCredits}>Buy credits</Button>
+                    {isPro
+                        ? <Button variant="secondary" size="sm" icon="external" onClick={onManageBilling}>Manage billing</Button>
+                        : <Button variant="pro" size="sm" icon="crown" onClick={onUpgrade}>View Growth plan</Button>}
+                </div>
+                { ! isPro && <SameEmailNote style={{ textAlign: 'right' }}/> }
             </div>
         </div>
         <div style={{ borderTop: '1px solid var(--hairline)', padding: '12px 20px 14px', background: 'var(--surface-2)' }}>
@@ -515,15 +519,18 @@ const AccountSection = ({
                     ? 'Change plan or update payment details in the Stripe customer portal.'
                     : 'Open Stripe to manage billing, or view the Growth plan.'}
                 right={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        {isPro
-                            ? <Button variant="secondary" size="sm" icon="external" onClick={onManageBilling}>Manage billing</Button>
-                            : (
-                                <>
-                                    <Button variant="pro" size="sm" icon="crown" onClick={onUpgrade}>View Growth plan</Button>
-                                    <Button variant="secondary" size="sm" icon="external" onClick={onManageBilling}>Manage billing</Button>
-                                </>
-                            )}
+                    <div style={{ maxWidth: 280 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            {isPro
+                                ? <Button variant="secondary" size="sm" icon="external" onClick={onManageBilling}>Manage billing</Button>
+                                : (
+                                    <>
+                                        <Button variant="pro" size="sm" icon="crown" onClick={onUpgrade}>View Growth plan</Button>
+                                        <Button variant="secondary" size="sm" icon="external" onClick={onManageBilling}>Manage billing</Button>
+                                    </>
+                                )}
+                        </div>
+                        { ! isPro && <SameEmailNote style={{ textAlign: 'right' }}/> }
                     </div>
                 }
             />

@@ -30,7 +30,7 @@ class GenerateController {
     public function generate( \WP_REST_Request $req ): \WP_REST_Response {
         $post = get_post( (int) $req->get_param( 'post_id' ) );
         if ( ! $post ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'Page not found.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'Page not found.', 'opptiai-titles' ) ], 400 );
         }
 
         $previous = $req->get_param( 'previous' );
@@ -48,17 +48,14 @@ class GenerateController {
                 $previous
             );
 
-        if ( $guest && is_wp_error( $result ) && self::guest_needs_account( $result ) ) {
+        $guest_failure = ( $guest && is_wp_error( $result ) ) ? self::guest_failure( $result ) : null;
+        if ( $guest_failure !== null ) {
             Telemetry::capture( 'generation_failed', [
                 'generation_surface' => 'library',
                 'generation_mode'    => 'single',
-                'error_code'         => 'guest_signup_required',
+                'error_code'         => strtolower( $guest_failure['code'] ),
             ] );
-            return new \WP_REST_Response( [
-                'success' => false,
-                'code'    => 'GUEST_SIGNUP_REQUIRED',
-                'message' => __( 'Create an account or sign in to optimise this page.', 'beepbeep-titles' ),
-            ], 401 );
+            return new \WP_REST_Response( $guest_failure['body'], $guest_failure['status'] );
         }
 
         if ( is_wp_error( $result ) ) {
@@ -84,7 +81,7 @@ class GenerateController {
         $meta  = (string) ( $result['meta'] ?? '' );
         if ( ! MetaWriter::write_verified( $post->ID, $title, $meta ) ) {
             Telemetry::capture( 'generation_failed', [ 'error_code' => 'write_failed', 'generation_surface' => 'dashboard' ] );
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'WRITE_FAILED', 'message' => __( 'Could not save generated metadata.', 'beepbeep-titles' ) ], 500 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'WRITE_FAILED', 'message' => __( 'Could not save generated metadata.', 'opptiai-titles' ) ], 500 );
         }
         ActivityLog::record( $post->ID, 'generated' );
         Telemetry::capture( 'generation_completed', [
@@ -119,6 +116,69 @@ class GenerateController {
             $result['guest'] = true;
         }
         return new \WP_REST_Response( $result, 200 );
+    }
+
+    /**
+     * Map a refused guest generate to the REST reply the UI reacts to, or null
+     * when it is an ordinary error (network, server, bad request).
+     *
+     * - GUEST_TRIAL_EXHAUSTED (402): this site's guest allowance is used up.
+     *   Carries trial_limit when the backend sent it.
+     * - GUEST_DUPLICATE_REQUEST (409): the backend saw a repeat of a request and
+     *   did not generate. The UI shows a plain "try again".
+     * - GUEST_SIGNUP_REQUIRED (401): no guest allowance, or any other auth or
+     *   credit refusal. The UI offers Create account.
+     *
+     * Contract: docs in oppti-backend PR #55 (titles guest first result).
+     *
+     * @param \WP_Error $error Client error.
+     * @return array{status:int,code:string,body:array}|null
+     */
+    public static function guest_failure( \WP_Error $error ): ?array {
+        $data   = $error->get_error_data();
+        $data   = is_array( $data ) ? $data : [];
+        $status = (int) ( $data['status'] ?? 0 );
+        $code   = strtoupper( (string) ( $data['code'] ?? '' ) );
+        $body   = isset( $data['body'] ) && is_array( $data['body'] ) ? $data['body'] : [];
+
+        if ( $status === 409 || $code === 'GUEST_DUPLICATE_REQUEST' ) {
+            return [
+                'status' => 409,
+                'code'   => 'GUEST_DUPLICATE_REQUEST',
+                'body'   => [
+                    'success' => false,
+                    'code'    => 'GUEST_DUPLICATE_REQUEST',
+                    'message' => __( "That didn't go through. Please try again.", 'opptiai-titles' ),
+                ],
+            ];
+        }
+
+        $exhausted = ( $status === 402 && ! empty( $body['trial_exhausted'] ) )
+            || in_array( $code, [ 'TRIAL_EXHAUSTED', 'TRIAL_LIMIT_REACHED', 'ANONYMOUS_TRIAL_EXHAUSTED' ], true );
+        if ( $exhausted ) {
+            $reply = [
+                'success' => false,
+                'code'    => 'GUEST_TRIAL_EXHAUSTED',
+                'message' => __( 'Create an account or sign in to carry on with this site.', 'opptiai-titles' ),
+            ];
+            if ( isset( $body['trial_limit'] ) && is_numeric( $body['trial_limit'] ) ) {
+                $reply['trial_limit'] = max( 0, (int) $body['trial_limit'] );
+            }
+            return [ 'status' => 402, 'code' => 'GUEST_TRIAL_EXHAUSTED', 'body' => $reply ];
+        }
+
+        if ( self::guest_needs_account( $error ) ) {
+            return [
+                'status' => 401,
+                'code'   => 'GUEST_SIGNUP_REQUIRED',
+                'body'   => [
+                    'success' => false,
+                    'code'    => 'GUEST_SIGNUP_REQUIRED',
+                    'message' => __( 'Create an account or sign in to optimise this page.', 'opptiai-titles' ),
+                ],
+            ];
+        }
+        return null;
     }
 
     /**
@@ -160,7 +220,7 @@ class GenerateController {
         }
 
         if ( empty( $pages ) ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'No valid pages to generate.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'No valid pages to generate.', 'opptiai-titles' ) ], 400 );
         }
 
         $scope   = $req->get_param( 'scope' );
@@ -317,17 +377,17 @@ class GenerateController {
         $post_id = (int) $req->get_param( 'post_id' );
         $post    = get_post( $post_id );
         if ( ! $post ) {
-            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'beepbeep-titles' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'opptiai-titles' ), [ 'status' => 404 ] );
         }
 
         $history = ( new History_Repository( 'titles' ) )->get_latest_for_item( (string) $post_id );
         if ( ! $history ) {
-            return new \WP_Error( 'beepti_no_history', __( 'Nothing to undo for this page.', 'beepbeep-titles' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'beepti_no_history', __( 'Nothing to undo for this page.', 'opptiai-titles' ), [ 'status' => 404 ] );
         }
 
         $old = json_decode( (string) $history['old_value'], true );
         if ( ! is_array( $old ) ) {
-            return new \WP_Error( 'beepti_undo_failed', __( 'Could not read the previous version.', 'beepbeep-titles' ), [ 'status' => 500 ] );
+            return new \WP_Error( 'beepti_undo_failed', __( 'Could not read the previous version.', 'opptiai-titles' ), [ 'status' => 500 ] );
         }
 
         // restore() (not write()) — the pre-optimise value may genuinely be

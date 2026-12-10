@@ -11,8 +11,8 @@ describe( 'privacy and paywall copy', () => {
 	const library = read( 'src/screens/Library.jsx' );
 
 	test( 'Settings Privacy toggle label and description', () => {
-		expect( settings ).toContain( "__( 'Share usage stats with OpptiAI', 'beepbeep-titles' )" );
-		expect( settings ).toContain( "__( 'Sends which features you use and when a request fails, so we can fix problems. Off until you turn it on.', 'beepbeep-titles' )" );
+		expect( settings ).toContain( "__( 'Share usage stats with OpptiAI', 'opptiai-titles' )" );
+		expect( settings ).toContain( "__( 'Sends which features you use and when a request fails, so we can fix problems. Off until you turn it on.', 'opptiai-titles' )" );
 		expect( settings ).not.toMatch( /anonymous usage stats|Sends anonymous feature usage/ );
 	} );
 
@@ -72,15 +72,15 @@ describe( 'privacy and paywall copy', () => {
 		expect( audit ).not.toContain( 'Setup in' );
 		// Help modal.
 		expect( help ).not.toMatch( /less than one minute|60 second tour/ );
-		expect( help ).toContain( "'Connect your account to get started'," );
+		expect( help ).toContain( "__( 'Connect your account to generate titles and meta', 'opptiai-titles' )," );
 		expect( help ).toContain( '>Take the tour<' );
-		// Auth screen.
+		// Auth screen: the unbundled SignedOutScreen (and its copy) is gone in 1.0.33.
 		const auth = read( 'src/auth.jsx' );
 		expect( auth ).not.toContain( 'under a minute' );
-		expect( auth ).toContain( "{mode === 'signup'   && 'Start covering your pages. Free to try, no credit card.'}" );
+		expect( auth ).not.toContain( 'SignedOutScreen' );
 		expect( auth ).not.toMatch( /Free, no credit card/ );
 		expect( help ).not.toContain( 'Publish instantly' );
-		expect( help ).toContain( "'Publish to your SEO plugin'," );
+		expect( help ).toContain( "__( 'Publish your new titles and meta', 'opptiai-titles' )," );
 		// Readme FAQ.
 		expect( readme ).toContain( 'It helps you find and fix SEO title and meta description issues.\n' );
 		expect( readme ).not.toContain( 'description issues faster' );

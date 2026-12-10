@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon, Card, Pill, Button, Divider, Toggle, SerpPreview } from '../components';
-import { PageShell, Row, Stack } from '../ui';
+import { PageShell, Row } from '../ui';
 import { saveSettings } from '../api';
 
 // Sample copy is deliberately longer than the largest length tier (65 chars
@@ -10,9 +10,9 @@ import { saveSettings } from '../api';
 // like it does nothing in the preview below.
 const PRESETS = [
     { id: 'direct',        label: 'Direct',        desc: 'Plain, factual phrasing. Best for utility pages, docs, support.',                     sampleTitle: 'Cappuccino, Latte & Macchiato Brewing Techniques and Tutorials | My Site',                                  sampleMeta: 'Learn cappuccino, latte, and macchiato brewing techniques with our free step-by-step tutorials, high-resolution photos, and short videos for any home espresso machine or milk frother setup.' },
-    { id: 'benefit',       label: 'Benefit-led',   desc: 'Leads with the outcome. Higher click-through on commercial pages.',                    sampleTitle: 'Make Cafe-Quality Cappuccino, Latte and Macchiato At Home in Minutes',                           sampleMeta: 'Stop paying $6 a cup for coffee. Our barista-tested method gets you silky microfoam and perfectly balanced espresso shots every single morning, using gear you probably already own at home.' },
-    { id: 'authoritative', label: 'Authoritative', desc: 'Credibility signals. Good for guides, cornerstone content, longform.',                sampleTitle: 'The Complete Guide to Cappuccino, Latte and Macchiato Art (2026 Edition)',                            sampleMeta: 'From milk temperature to free pours — this is the definitive cappuccino and latte art guide trusted by thousands of home baristas, written and fact-checked by expert coffee trainers.' },
-    { id: 'conversational',label: 'Conversational',desc: 'Friendly and human. Lowers click-friction on blog content.',                          sampleTitle: 'Cappuccino, Latte and Macchiato, But Actually Good — Right At Home',                                     sampleMeta: 'We\'ve spent years dialing in coffee for our own kitchen, and honestly made every mistake along the way. Here\'s everything we\'d tell a friend about getting started, no gatekeeping.' },
+    { id: 'benefit',       label: 'Benefit-led',   desc: 'Leads with the outcome. Higher click-through on commercial pages.',                    sampleTitle: 'Make Cafe-Quality Cappuccino, Latte and Macchiato At Home, Step by Step',                           sampleMeta: 'Skip the coffee shop queue. Our barista-tested method gets you silky microfoam and perfectly balanced espresso shots every time, using gear you probably already own at home.' },
+    { id: 'authoritative', label: 'Authoritative', desc: 'Credibility signals. Good for guides, cornerstone content, longform.',                sampleTitle: 'The Complete Guide to Cappuccino, Latte and Macchiato Art (2026 Edition)',                            sampleMeta: 'From milk temperature to free pours, this is the definitive cappuccino and latte art guide trusted by thousands of home baristas, written and fact-checked by expert coffee trainers.' },
+    { id: 'conversational',label: 'Conversational',desc: 'Friendly and human. Lowers click-friction on blog content.',                          sampleTitle: 'Cappuccino, Latte and Macchiato, But Actually Good, Right At Home',                                     sampleMeta: 'We\'ve spent years dialing in coffee for our own kitchen, and honestly made every mistake along the way. Here\'s everything we\'d tell a friend about getting started, no gatekeeping.' },
 ];
 
 const TITLE_LENGTHS = [
@@ -176,28 +176,14 @@ const AutopilotHero = ({ on, onToggle }) => {
                         {on ? <Pill tone="ok"><span className="pulse-dot" style={{ width: 6, height: 6 }}/> Running</Pill> : <Pill tone="neutral">Paused</Pill>}
                     </Row>
                     <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.45 }}>
-                        {on ? 'OpptiAI Titles will write a title & meta description for every page the moment it goes live.' : 'Turn this on so you never have to think about title & meta again.'}
+                        {on ? 'OpptiAI Titles will write a title & meta description for every page when it goes live.' : 'Turn this on so you never have to think about title & meta again.'}
                     </div>
                 </div>
                 <Toggle on={on} onChange={onToggle}/>
             </Row>
-            {on && (
-                <Row className="fade-in" gap={24} style={{ borderTop: '1px solid var(--hairline)', padding: '10px 20px', background: 'var(--surface-2)', fontSize: 12 }}>
-                    <HeroStat label="Optimised, last 24h" value="—"/>
-                    <HeroStat label="Avg generation time" value="~2s"/>
-                    <HeroStat label="Last run" value="Just now"/>
-                </Row>
-            )}
         </Card>
     );
 };
-
-const HeroStat = ({ label, value }) => (
-    <Stack gap={2}>
-        <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 500 }}>{label}</span>
-        <span className="mono tnum" style={{ fontSize: 13, color: 'var(--text)', fontWeight: 600 }}>{value}</span>
-    </Stack>
-);
 
 const SectionTitle = ({ eyebrow, title, subtitle, pill }) => (
     <div style={{ margin: '20px 0 10px' }}>

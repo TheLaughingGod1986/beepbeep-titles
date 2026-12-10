@@ -3,11 +3,11 @@
  * Plugin Name:       OpptiAI Titles – AI SEO Titles and Meta Descriptions
  * Plugin URI:        https://oppti.dev
  * Description:       AI-powered title tag and meta description generation for WordPress. Keeps your site's page SEO coverage climbing in the background.
- * Version:           1.0.32
+ * Version:           1.0.33
  * Author:            OpptiAI
  * Author URI:        https://oppti.dev
  * License:           GPL-2.0-or-later
- * Text Domain:       beepbeep-titles
+ * Text Domain:       opptiai-titles
  * Requires at least: 6.3
  * Requires PHP:      7.4
  */
@@ -31,7 +31,7 @@ if ( version_compare( PHP_VERSION, BEEPTI_MIN_PHP, '<' ) ) {
             echo '<div class="notice notice-error"><p>' . esc_html(
                 sprintf(
                     /* translators: 1: required PHP version, 2: current PHP version. */
-                    __( 'OpptiAI Titles needs PHP %1$s or newer. This site runs PHP %2$s, so the plugin is paused. Ask your host to update PHP.', 'beepbeep-titles' ),
+                    __( 'OpptiAI Titles needs PHP %1$s or newer. This site runs PHP %2$s, so the plugin is paused. Ask your host to update PHP.', 'opptiai-titles' ),
                     BEEPTI_MIN_PHP,
                     PHP_VERSION
                 )
@@ -42,7 +42,7 @@ if ( version_compare( PHP_VERSION, BEEPTI_MIN_PHP, '<' ) ) {
     return;
 }
 
-define( 'BEEPTI_VERSION', '1.0.32' );
+define( 'BEEPTI_VERSION', '1.0.33' );
 define( 'BEEPTI_FILE',    __FILE__ );
 define( 'BEEPTI_DIR',     plugin_dir_path( __FILE__ ) );
 define( 'BEEPTI_URL',     plugin_dir_url( __FILE__ ) );

@@ -12,14 +12,14 @@ export function shouldShowReviewPrompt( state ) {
 /** Inline, dismissible review card (not a modal). */
 export const ReviewPromptCard = ( { url, onAnswer } ) => (
     <Card padding={0} style={{ marginBottom: 14 }}>
-        <div role="region" aria-label={__( 'Review OpptiAI Titles', 'beepbeep-titles' )} style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <div role="region" aria-label={__( 'Review OpptiAI Titles', 'opptiai-titles' )} style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <Icon name="sparkles" size={16} style={{ color: 'var(--primary)', flexShrink: 0 }}/>
             <div style={{ flex: 1, minWidth: 220 }}>
                 <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>
-                    {__( 'Is OpptiAI Titles helping?', 'beepbeep-titles' )}
+                    {__( 'Is OpptiAI Titles helping?', 'opptiai-titles' )}
                 </div>
                 <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                    {__( 'A quick review on WordPress.org helps other site owners find it.', 'beepbeep-titles' )}
+                    {__( 'A quick review on WordPress.org helps other site owners find it.', 'opptiai-titles' )}
                 </div>
             </div>
             <a
@@ -30,10 +30,10 @@ export const ReviewPromptCard = ( { url, onAnswer } ) => (
                 className="beepti-review-prompt__review"
                 style={{ fontSize: 13, fontWeight: 600, color: 'var(--primary-ink)', textDecoration: 'none' }}
             >
-                {__( 'Leave a review', 'beepbeep-titles' )}
+                {__( 'Leave a review', 'opptiai-titles' )}
             </a>
             <Button variant="secondary" size="sm" onClick={() => onAnswer( 'dismiss' )}>
-                {__( 'No thanks', 'beepbeep-titles' )}
+                {__( 'No thanks', 'opptiai-titles' )}
             </Button>
         </div>
     </Card>

@@ -6,13 +6,13 @@
 import { __ } from '@wordpress/i18n';
 
 /** Toast title for a provider / 5xx outage. */
-export const PROVIDER_UNAVAILABLE_TITLE = __( "Couldn't generate right now", 'beepbeep-titles' );
+export const PROVIDER_UNAVAILABLE_TITLE = __( "Couldn't generate right now", 'opptiai-titles' );
 
 /** Marketing copy for a provider / 5xx outage when the line is shown alone. */
-export const PROVIDER_UNAVAILABLE_MESSAGE = __( "Couldn't generate right now. Please try again later.", 'beepbeep-titles' );
+export const PROVIDER_UNAVAILABLE_MESSAGE = __( "Couldn't generate right now. Please try again later.", 'opptiai-titles' );
 
 /** Body when the title is already visible, so the line does not repeat. */
-export const PROVIDER_UNAVAILABLE_RETRY = __( 'Please try again later.', 'beepbeep-titles' );
+export const PROVIDER_UNAVAILABLE_RETRY = __( 'Please try again later.', 'opptiai-titles' );
 
 /**
  * True when the failure is the AI provider or an upstream 5xx, not the
@@ -57,7 +57,7 @@ export function userFacingGenerationMessage( err ) {
     }
     const text = String( err?.error || err?.message || '' ).trim();
     if ( ! text || looksLikeErrorCode( text ) ) {
-        return __( "Couldn't generate. Please try again later.", 'beepbeep-titles' );
+        return __( "Couldn't generate. Please try again later.", 'opptiai-titles' );
     }
     return text;
 }
@@ -84,6 +84,18 @@ export function looksLikeErrorCode( text ) {
     return /^[A-Z][A-Z0-9_]{2,}$/.test( String( text ).trim() );
 }
 
+/** Rate limit (HTTP 429) for generation and checkout. States no wait time. */
+export const RATE_LIMIT_MESSAGE = __( 'Too many requests right now. Please try again later.', 'opptiai-titles' );
+
+export function rateLimitToast() {
+    return {
+        message: __( 'Slow down a moment', 'opptiai-titles' ),
+        sub: RATE_LIMIT_MESSAGE,
+        icon: 'info',
+        tone: 'warn',
+    };
+}
+
 function providerUnavailableToast() {
     return {
         message: PROVIDER_UNAVAILABLE_TITLE,
@@ -107,7 +119,30 @@ export function paywallTrigger( err ) {
  * next step is Create account / Sign in, not a paywall or an error toast.
  */
 export function needsAccount( err ) {
-    return err?.code === 'GUEST_SIGNUP_REQUIRED';
+    return err?.code === 'GUEST_SIGNUP_REQUIRED' || isGuestTrialExhausted( err );
+}
+
+/** This site's guest allowance is used up (backend 402 TRIAL_EXHAUSTED). */
+export function isGuestTrialExhausted( err ) {
+    return err?.code === 'GUEST_TRIAL_EXHAUSTED';
+}
+
+/** Toast shown when a guest first result needs an account. */
+export function guestNeedsAccountToast( err ) {
+    if ( isGuestTrialExhausted( err ) ) {
+        return {
+            message: __( "You've used this site's tries", 'opptiai-titles' ),
+            sub: __( 'Create an account to carry on, or sign in if you already have one.', 'opptiai-titles' ),
+            icon: 'info',
+            tone: 'warn',
+        };
+    }
+    return {
+        message: __( 'Create an account to optimise this page', 'opptiai-titles' ),
+        sub: __( 'Or sign in if you already have one. We will bring you back to this page.', 'opptiai-titles' ),
+        icon: 'info',
+        tone: 'warn',
+    };
 }
 
 export function isPaywall( err ) {
@@ -172,7 +207,7 @@ export function checkoutErrorToast( err ) {
         return { message: 'You appear to be offline', sub: 'Reconnect and try again.', icon: 'alert', tone: 'warn' };
     }
     if ( err?.code === 'RATE_LIMIT_EXCEEDED' || err?.code === 'CHECKOUT_RATE_LIMIT_EXCEEDED' ) {
-        return { message: 'Slow down a moment', sub: 'Too many checkout attempts — wait a minute and try again.', icon: 'info', tone: 'warn' };
+        return rateLimitToast();
     }
     if ( err?.code === 'SITE_LIMIT_EXCEEDED' || err?.code === 'ACTIVE_SUBSCRIPTION_EXISTS' ) {
         return {
@@ -202,7 +237,14 @@ export function errorToast( err ) {
         case 'INVALID_LICENSE':
             return { message: 'License key needed', sub: 'Add your OpptiAI license in Settings.', icon: 'alert', tone: 'warn' };
         case 'RATE_LIMIT_EXCEEDED':
-            return { message: 'Slow down a moment', sub: 'Too many requests — pausing briefly before retrying.', icon: 'info', tone: 'warn' };
+            return rateLimitToast();
+        case 'GUEST_DUPLICATE_REQUEST':
+            return {
+                message: __( "That didn't go through", 'opptiai-titles' ),
+                sub: __( 'Please try again.', 'opptiai-titles' ),
+                icon: 'alert',
+                tone: 'warn',
+            };
         case 'OFFLINE':
             return { message: 'You appear to be offline', sub: 'Reconnect and try again.', icon: 'alert', tone: 'warn' };
         case 'rest_post_invalid_id':

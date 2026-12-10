@@ -33,7 +33,7 @@ final class Repeated_Words_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_REVIEW,
             15,
-            __( 'A word in this title is repeated several times, which can read as keyword stuffing rather than a natural title.', 'beepbeep-titles' )
+            __( 'A word in this title is repeated several times, which can read as keyword stuffing rather than a natural title.', 'opptiai-titles' )
         );
     }
 }

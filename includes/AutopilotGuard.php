@@ -70,6 +70,6 @@ class AutopilotGuard {
 
     /** User-facing notice shown once when Autopilot pauses. */
     public static function paused_notice(): string {
-        return __( 'OpptiAI Titles Autopilot is paused because your account has no credits left. New pages will be optimised again once credits are available.', 'beepbeep-titles' );
+        return __( 'OpptiAI Titles Autopilot is paused because your account has no credits left. New pages will be optimised again once credits are available.', 'opptiai-titles' );
     }
 }

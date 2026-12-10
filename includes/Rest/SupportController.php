@@ -37,7 +37,7 @@ class SupportController {
         if ( $message === '' ) {
             return new \WP_Error(
                 'beepti_empty_message',
-                __( 'Please enter a message before sending.', 'beepbeep-titles' ),
+                __( 'Please enter a message before sending.', 'opptiai-titles' ),
                 [ 'status' => 400 ]
             );
         }
@@ -73,7 +73,7 @@ class SupportController {
             // We logged it locally, but couldn't hand it to the mail server.
             return new \WP_Error(
                 'beepti_mail_failed',
-                __( "We couldn't send your message right now. It's been saved — please try again shortly or email support directly.", 'beepbeep-titles' ),
+                __( "We couldn't send your message right now. It's been saved. Please try again later or email support directly.", 'opptiai-titles' ),
                 [ 'status' => 502 ]
             );
         }
@@ -84,7 +84,7 @@ class SupportController {
             'sent'    => true,
             'message' => ! is_wp_error( $backend ) && isset( $backend['message'] )
                 ? (string) $backend['message']
-                : __( 'Thanks! Your message has been sent to support.', 'beepbeep-titles' ),
+                : __( 'Thanks! Your message has been sent to support.', 'opptiai-titles' ),
         ] );
     }
 
@@ -140,7 +140,7 @@ class SupportController {
         $site    = get_bloginfo( 'name' );
         $subject = sprintf(
             /* translators: %s: site name. */
-            __( '[OpptiAI Titles] Support request from %s', 'beepbeep-titles' ),
+            __( '[OpptiAI Titles] Support request from %s', 'opptiai-titles' ),
             $site
         );
 

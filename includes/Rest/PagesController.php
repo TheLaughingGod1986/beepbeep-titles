@@ -50,7 +50,7 @@ class PagesController {
     public function get_page( \WP_REST_Request $req ) {
         $post = get_post( (int) $req['id'] );
         if ( ! $post || ! in_array( $post->post_status, self::EDITABLE_STATUSES, true ) ) {
-            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'beepbeep-titles' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'opptiai-titles' ), [ 'status' => 404 ] );
         }
         return new \WP_REST_Response( ( new Scanner() )->format_post( $post ) );
     }
@@ -58,7 +58,7 @@ class PagesController {
     public function update_page( \WP_REST_Request $req ) {
         $post = get_post( (int) $req['id'] );
         if ( ! $post || ! in_array( $post->post_status, self::EDITABLE_STATUSES, true ) ) {
-            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'beepbeep-titles' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'opptiai-titles' ), [ 'status' => 404 ] );
         }
 
         $title = $req->get_param( 'seo_title' );
@@ -105,7 +105,7 @@ class PagesController {
                     'time'    => $time,
                     'ago'     => $time > 0
                         /* translators: %s: human-readable time difference, e.g. "5 mins". */
-                        ? sprintf( __( '%s ago', 'beepbeep-titles' ), human_time_diff( $time, $now ) )
+                        ? sprintf( __( '%s ago', 'opptiai-titles' ), human_time_diff( $time, $now ) )
                         : '',
                 ];
             },

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { __ } from '@wordpress/i18n';
 import { WPChrome } from './chrome';
 import { Dashboard } from './screens/Dashboard';
 import { AuditSignedOutScreen } from './screens/Audit';
@@ -10,7 +11,7 @@ import { Onboarding, GenerationDrawer, Paywall, Toast, HelpModal, ConnectModal, 
 import { SignOutConfirm } from './auth';
 import { getUsdPriceId } from './billingPlansCatalog';
 import { getInitialData, fetchQuota, fetchPages, fetchActivity, runScan, normalizeQuota, normalizeStats, createCheckout, createBillingPortal, clearLicense, saveSettings, fetchSettings, fetchHealth, fetchPriorities, fetchHealthItems, runHealthScan, undoPage, fetchAeo, resetGenerated, recordReviewPrompt, dismissMoreFromOppti, saveConsent } from './api';
-import { paywallTrigger, errorToast, checkoutErrorToast } from './errors';
+import { paywallTrigger, errorToast, checkoutErrorToast, guestNeedsAccountToast } from './errors';
 import { createCheckoutFlow } from './checkoutFlow';
 import { hasDailyCap, isPaidPlan, autopilotToggleGate } from './quota';
 import { usePaywallGate } from './hooks/usePaywallGate';
@@ -20,6 +21,10 @@ import { track, trackPluginOpened, trackScreen, trackPaywallShown, setTelemetryC
 import { shouldShowConsentCard, answerConsent } from './consent';
 import { ConsentCard } from './components/ConsentCard';
 import { quotaFromAuthResponse, CONNECT_LANDING_TAB } from './connectLanding';
+import { createPendingPlan } from './pendingPlan';
+import { checkoutConfirmation, PENDING_RECHECK_DELAYS_MS, PLAN_CONFIRMED_LINE } from './planPending';
+import { PlanPendingNotice } from './components/PlanPendingNotice';
+import { shouldInviteAutopilot, autopilotInviteSeen, markAutopilotInviteSeen } from './autopilotInvite';
 
 // Checkout opens Stripe in a new tab, so the success return is a fresh page
 // load that doesn't know which plan was bought. We stash the intent in
@@ -28,8 +33,20 @@ import { quotaFromAuthResponse, CONNECT_LANDING_TAB } from './connectLanding';
 // guards against a stale entry from an abandoned attempt.
 const PENDING_CHECKOUT_KEY = 'beepti_pending_checkout';
 const PENDING_CHECKOUT_TTL = 60 * 60 * 1000;
-const persistPendingCheckout = ( plan, priceId ) => {
-    try { localStorage.setItem( PENDING_CHECKOUT_KEY, JSON.stringify( { plan, price_id: priceId, ts: Date.now() } ) ); } catch ( e ) {}
+const persistPendingCheckout = ( plan, priceId, from = {} ) => {
+    try {
+        localStorage.setItem( PENDING_CHECKOUT_KEY, JSON.stringify( {
+            plan, price_id: priceId, ts: Date.now(), returned: false,
+            from_plan: from.plan ?? null, from_credits: from.credits ?? null,
+        } ) );
+    } catch ( e ) {}
+};
+const markPendingCheckoutReturned = () => {
+    try {
+        const raw = localStorage.getItem( PENDING_CHECKOUT_KEY );
+        const v = raw ? JSON.parse( raw ) : null;
+        if ( v ) localStorage.setItem( PENDING_CHECKOUT_KEY, JSON.stringify( { ...v, returned: true } ) );
+    } catch ( e ) {}
 };
 const readPendingCheckout = () => {
     try {
@@ -86,6 +103,13 @@ export default function App() {
     const [signOutOpen, setSignOutOpen] = useState( false );
     const [connectOpen, setConnectOpen] = useState( false );
     const [connectMode, setConnectMode] = useState( 'register' ); // 'register' | 'password'
+    // The plan a signed-out visitor chose, kept through Create account / Sign in.
+    const pendingPlan = useRef( null );
+    if ( ! pendingPlan.current ) pendingPlan.current = createPendingPlan();
+    // After checkout: null | 'pending' | 'confirmed' (see src/planPending.js).
+    const [planState, setPlanState] = useState( null );
+    const planTimers = useRef( [] );
+    const quotaRef = useRef( null );
     // First action after connect: one Optimise card at the top of the Library.
     const [firstAction, setFirstAction] = useState( { active: false, page: null } );
     // First-run usage-stats card: shown until an admin answers it.
@@ -104,7 +128,9 @@ export default function App() {
 
     // Open the connect modal on a specific tab ('register' = create account,
     // 'password' = sign in) so each entry point lands on the right form.
-    const openConnect = ( mode = 'register' ) => {
+    const openConnect = ( mode = 'register', { plan = null } = {} ) => {
+        // Keep the chosen plan, or drop a stale one when connect opens for another reason.
+        pendingPlan.current.remember( plan );
         setConnectMode( mode );
         setConnectOpen( true );
         track( mode === 'password' ? 'login_cta_clicked' : 'signup_cta_clicked', { feature_name: mode === 'password' ? 'login' : 'signup' } );
@@ -131,6 +157,7 @@ export default function App() {
     };
 
     const plan = quota?.plan || 'free';
+    quotaRef.current = quota;
     const { canGenerateOne, isBulkOverLimit, heroCap, costPerPage } = usePaywallGate( quota );
     // Shared wallet may have no daily sub-cap (daily_limit: null) — then
     // exhaustion means MONTHLY credits, not today's allowance.
@@ -172,19 +199,14 @@ export default function App() {
         // Returning from Stripe checkout?
         const params  = new URLSearchParams( window.location.search );
         const billing = params.get( 'beepti_billing' );
+        const stashed = readPendingCheckout();
         if ( billing === 'success' ) {
-            setToast( { message: 'Purchase complete 🎉', sub: 'Your credits/plan are now active across every OpptiAI plugin.', icon: 'crown', tone: 'ok' } );
-            // Record the confirmed upgrade only once the entitlement refresh
-            // confirms the new state. Plan comes from the stashed intent
-            // (falls back to the refreshed plan); price_id from the same stash.
-            const pending = readPendingCheckout();
-            refreshQuota().then( ( q ) => {
-                if ( q ) {
-                    recordCheckoutSuccess( { plan: pending?.plan || q.plan || null, priceId: pending?.price_id } );
-                    track( 'checkout_completed', { plan: pending?.plan || q.plan || null } );
-                }
-                clearPendingCheckout();
-            } );
+            // Stripe sends the user back before our backend always has the
+            // payment, so show "pending" and only say the plan is active once
+            // the quota response confirms it (see src/planPending.js).
+            markPendingCheckoutReturned();
+            setPlanState( 'pending' );
+            verifyCheckout( readPendingCheckout(), 0 );
         } else if ( billing === 'cancelled' ) {
             setToast( { message: 'Checkout cancelled', sub: 'No charge was made.', icon: 'info', tone: 'warn' } );
             track( 'checkout_cancelled' );
@@ -194,6 +216,10 @@ export default function App() {
             params.delete( 'beepti_billing' );
             const qs = params.toString();
             window.history.replaceState( {}, '', window.location.pathname + ( qs ? '?' + qs : '' ) );
+        } else if ( stashed?.returned ) {
+            // Came back to this page after Stripe (a refresh, as the notice says): check again.
+            setPlanState( 'pending' );
+            verifyCheckout( stashed, 0 );
         } else if ( initial.licenseAdopted ) {
             // Another OpptiAI plugin on this site already had a license in
             // the database — we connected with it automatically.
@@ -218,6 +244,37 @@ export default function App() {
     useEffect( () => {
         setTab( current => resolveAllowedTab( current, connected, { isAdmin } ) );
     }, [connected] );
+
+    /**
+     * Re-read the plan after Stripe checkout until it shows the plan bought.
+     * Telemetry fires only once the plan is confirmed.
+     */
+    const verifyCheckout = async ( intent, attempt ) => {
+        const q = await refreshQuota();
+        if ( q && q.connected === false ) {
+            // Not connected on this site: nothing to confirm here.
+            clearPendingCheckout();
+            setPlanState( null );
+            return;
+        }
+        const status = checkoutConfirmation(
+            { plan: intent?.plan, fromPlan: intent?.from_plan, fromCredits: intent?.from_credits },
+            q
+        );
+        if ( status === 'confirmed' ) {
+            recordCheckoutSuccess( { plan: intent?.plan || q?.plan || null, priceId: intent?.price_id } );
+            track( 'checkout_completed', { plan: intent?.plan || q?.plan || null } );
+            clearPendingCheckout();
+            setPlanState( 'confirmed' );
+            setToast( { message: __( 'Plan updated', 'opptiai-titles' ), sub: PLAN_CONFIRMED_LINE, icon: 'crown', tone: 'ok' } );
+            return;
+        }
+        if ( attempt < PENDING_RECHECK_DELAYS_MS.length ) {
+            planTimers.current.push( setTimeout( () => verifyCheckout( intent, attempt + 1 ), PENDING_RECHECK_DELAYS_MS[ attempt ] ) );
+        }
+    };
+
+    useEffect( () => () => { planTimers.current.forEach( clearTimeout ); }, [] );
 
     const refreshQuota = async () => {
         try {
@@ -504,6 +561,13 @@ export default function App() {
         const landing = resolveAllowedTab( CONNECT_LANDING_TAB, true, { isAdmin } );
         setTab( landing );
         trackScreen( landing );
+        // A plan was chosen before the account existed: carry on to checkout with it.
+        const chosen = pendingPlan.current.take();
+        if ( chosen ) {
+            setToast( { message: __( 'Account connected', 'opptiai-titles' ), sub: __( 'Carrying on to checkout with the plan you chose.', 'opptiai-titles' ), icon: 'check', tone: 'ok' } );
+            startCheckout( resolveCheckoutArgs( chosen ) );
+            return;
+        }
         setFirstAction( ( f ) => ( { active: true, page: f.page } ) );
         setToast( { message: 'Account connected', sub: 'Pick a page below and click Optimise.', icon: 'check', tone: 'ok' } );
     };
@@ -559,9 +623,9 @@ export default function App() {
         setDrawer( { open: true, pages: [ page ] } );
     };
 
-    const handleGuestNeedsAccount = () => {
+    const handleGuestNeedsAccount = ( page, err ) => {
         openConnect( 'register' );
-        setToast( { message: 'Create an account to optimise this page', sub: 'Or sign in if you already have one. We will bring you back to this page.', icon: 'info', tone: 'warn' } );
+        setToast( guestNeedsAccountToast( err ) );
     };
 
     const openBulk = ( pages ) => {
@@ -699,10 +763,11 @@ export default function App() {
     };
 
     // ── Billing: open Stripe checkout / portal in a new tab (shared account) ──
-    const goToCheckout = ( checkout = 'pro' ) => {
+    // Resolve a plan key (or { plan, priceId, surface }) to checkout args. US
+    // visitors always get the USD Stripe price id so checkout.session charges
+    // dollars; non-US keeps plan-key resolution (GBP) on the backend.
+    const resolveCheckoutArgs = ( checkout = 'pro' ) => {
         const args = typeof checkout === 'string' ? { plan: checkout } : { ...checkout };
-        // US (visitor country=US): always send the USD Stripe price id so checkout.session
-        // charges dollars. Non-US keeps plan-key resolution (GBP) on the backend.
         if ( ! args.priceId && initial?.billing?.isUs ) {
             const usdId = initial.billing.usdPriceIds?.[ args.plan === 'growth' ? 'pro' : args.plan ]
                 || getUsdPriceId( args.plan );
@@ -710,12 +775,19 @@ export default function App() {
                 args.priceId = usdId;
             }
         }
+        return args;
+    };
+
+    const goToCheckout = ( checkout = 'pro' ) => {
+        const args = resolveCheckoutArgs( checkout );
         if ( ! connected ) {
+            // Create account first (not Sign in), and keep the chosen plan so
+            // checkout carries on with it once the account is connected.
             setPaywall( { open: false, trigger: 'default', entitlement: null } );
-            openConnect( 'password' );
+            openConnect( 'register', { plan: args } );
             setToast( {
-                message: 'Sign in to continue',
-                sub: 'Create a free account or sign in before choosing a paid plan.',
+                message: __( 'Create an account to continue', 'opptiai-titles' ),
+                sub: __( 'Your chosen plan will carry on to checkout once your account is connected.', 'opptiai-titles' ),
                 icon: 'info',
                 tone: 'warn',
             } );
@@ -745,8 +817,9 @@ export default function App() {
             },
             closePaywall: () => checkoutDeps.current.setPaywall( ( p ) => ( { ...p, open: false } ) ),
             onAttempt: ( { plan: chosenPlan, priceId } ) => {
-                // Stash the intent so the success handler can name the plan on return.
-                persistPendingCheckout( chosenPlan, priceId );
+                // Stash the intent (and the plan and credits before it) so the
+                // return can tell "paid and applied" from "paid, not applied yet".
+                persistPendingCheckout( chosenPlan, priceId, { plan: quotaRef.current?.plan, credits: quotaRef.current?.credits_remaining } );
                 recordCheckoutAttempt( { plan: chosenPlan, priceId } );
                 track( 'upgrade_cta_clicked', { plan: chosenPlan || 'pro', feature_name: 'billing' } );
                 track( 'checkout_started', { plan: chosenPlan || 'pro' } );
@@ -902,6 +975,7 @@ export default function App() {
                 onSignIn={() => openConnect( 'password' )}
                 onUpgrade={() => openCreditsPaywall( exhaustedTrigger )}
             >
+                <PlanPendingNotice status={planState} onDismiss={() => setPlanState( null )}/>
                 {consentCard.show && (
                     <ConsentCard
                         busy={consentCard.busy}
@@ -988,6 +1062,8 @@ export default function App() {
                 onClose={() => setDrawer( { open: false, pages: null } )}
                 onComplete={completeGen}
                 onNeedsAccount={handleGuestNeedsAccount}
+                autopilotInviteAllowed={connected && ! autoOptimise}
+                onAutopilot={() => selectTab( 'automation' )}
                 internalLinkingCompanion={initial.internalLinkingCompanion}
                 onPaywall={( trigger, entitlement, err ) => {
                     setPaywall( {
@@ -1012,9 +1088,10 @@ export default function App() {
                 onCheckout={goToCheckout}
                 onUpgrade={handleUpgrade}
                 onBuyCredits={handleBuyCredits}
-                onConnect={() => {
+                onConnect={( planArgs ) => {
                     setPaywall( { open: false, trigger: 'default', entitlement: null } );
-                    openConnect( 'password' );
+                    // Create account (not Sign in), keeping the plan that was clicked.
+                    openConnect( 'register', { plan: planArgs } );
                 }}
                 sourceScreen={tab}
             />

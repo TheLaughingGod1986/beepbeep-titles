@@ -117,7 +117,12 @@ namespace {
 	// 4. Allowance used up -> same prompt.
 	$GLOBALS['g_reply'] = [ 'code' => 402, 'body' => '{"success":false,"code":"TRIAL_EXHAUSTED"}' ];
 	$res = $controller->generate( new WP_REST_Request( [ 'post_id' => 7 ] ) );
-	g_check( 'GUEST_SIGNUP_REQUIRED' === $res->data['code'], 'used-up allowance becomes GUEST_SIGNUP_REQUIRED' );
+	g_check( 402 === $res->status && 'GUEST_TRIAL_EXHAUSTED' === $res->data['code'], 'used-up allowance becomes GUEST_TRIAL_EXHAUSTED (still prompts Create account)' );
+
+	// 4b. Backend duplicate guard -> plain retry, not a sign-up prompt.
+	$GLOBALS['g_reply'] = [ 'code' => 409, 'body' => '{"success":false,"code":"GUEST_DUPLICATE_REQUEST"}' ];
+	$res = $controller->generate( new WP_REST_Request( [ 'post_id' => 7 ] ) );
+	g_check( 409 === $res->status && 'GUEST_DUPLICATE_REQUEST' === $res->data['code'], 'duplicate guest request maps to GUEST_DUPLICATE_REQUEST' );
 
 	// 5. Server fault stays an ordinary error (not a sign-up prompt).
 	$GLOBALS['g_reply'] = [ 'code' => 503, 'body' => '{"success":false,"code":"SERVICE_UNAVAILABLE"}' ];

@@ -118,3 +118,4 @@ php tests/php/consent-card-test.php
 php tests/php/telemetry-payload-content-test.php
 php tests/php/generation-persistence-test.php
 php tests/php/provider-failure-state-test.php
+php tests/php/pricing-params-test.php

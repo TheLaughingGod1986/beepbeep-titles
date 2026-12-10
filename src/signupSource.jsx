@@ -10,12 +10,12 @@ export const SIGNUP_SOURCE_VALUES = [
 ];
 
 export const signupSourceOptions = () => [
-    [ 'wporg', __( 'WordPress.org', 'beepbeep-titles' ) ],
-    [ 'search', __( 'Search engine', 'beepbeep-titles' ) ],
-    [ 'x', __( 'X (Twitter)', 'beepbeep-titles' ) ],
-    [ 'facebook_group', __( 'A Facebook group', 'beepbeep-titles' ) ],
-    [ 'friend', __( 'A friend or colleague', 'beepbeep-titles' ) ],
-    [ 'other', __( 'Other', 'beepbeep-titles' ) ],
+    [ 'wporg', __( 'WordPress.org', 'opptiai-titles' ) ],
+    [ 'search', __( 'Search engine', 'opptiai-titles' ) ],
+    [ 'x', __( 'X (Twitter)', 'opptiai-titles' ) ],
+    [ 'facebook_group', __( 'A Facebook group', 'opptiai-titles' ) ],
+    [ 'friend', __( 'A friend or colleague', 'opptiai-titles' ) ],
+    [ 'other', __( 'Other', 'opptiai-titles' ) ],
 ];
 
 /** Build the optional request fields. Blank / unknown = send nothing. */
@@ -31,7 +31,7 @@ export const signupSourcePayload = ( source, other ) => {
 
 export const SignupSourceField = ( { source, other, onSourceChange, onOtherChange, disabled } ) => (
     <>
-        <Field label={ __( 'How did you find us? (optional)', 'beepbeep-titles' ) }>
+        <Field label={ __( 'How did you find us? (optional)', 'opptiai-titles' ) }>
             <select
                 className="bbt-input"
                 value={ source }
@@ -41,14 +41,14 @@ export const SignupSourceField = ( { source, other, onSourceChange, onOtherChang
                     if ( e.target.value !== 'other' ) onOtherChange( '' );
                 } }
             >
-                <option value="">{ __( 'Choose one (optional)', 'beepbeep-titles' ) }</option>
+                <option value="">{ __( 'Choose one (optional)', 'opptiai-titles' ) }</option>
                 { signupSourceOptions().map( ( [ value, label ] ) => (
                     <option key={ value } value={ value }>{ label }</option>
                 ) ) }
             </select>
         </Field>
         { source === 'other' && (
-            <Field label={ __( 'Tell us where (optional)', 'beepbeep-titles' ) }>
+            <Field label={ __( 'Tell us where (optional)', 'opptiai-titles' ) }>
                 <Input
                     value={ other }
                     maxLength={ 200 }

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SLUG="beepbeep-titles"
+SLUG="opptiai-titles"
 VERSION="$(grep "define( 'BEEPTI_VERSION'" "$ROOT/beepbeep-titles.php" | sed -E "s/.*'([0-9.]+)'.*/\1/")"
 DIST="$ROOT/dist"
 STAGE="$DIST/$SLUG"

@@ -32,7 +32,7 @@ final class Missing_Title_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_CRITICAL,
             100,
-            __( 'This page does not currently have an SEO title. Search engines will fall back to the page name, which is rarely the best first impression in search results.', 'beepbeep-titles' )
+            __( 'This page does not currently have an SEO title. Search engines will fall back to the page name, which is rarely the best first impression in search results.', 'opptiai-titles' )
         );
     }
 }

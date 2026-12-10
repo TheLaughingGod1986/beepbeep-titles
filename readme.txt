@@ -4,7 +4,7 @@ Tags: seo, ai seo, meta description, title tag, site audit
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.32
+Stable tag: 1.0.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -193,9 +193,18 @@ Yes, two more free audits. [OpptiAI Alt Text](https://wordpress.org/plugins/beep
 == Development Notes ==
 Non-minified React source files and the npm build configuration are included in this plugin package. Production assets are compiled into `build/` with `@wordpress/scripts` using `npm run build`.
 
-WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain, REST namespace, and internal admin slug remain `beepbeep-titles` for backwards compatibility with existing installs, options, and translations.
+WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain is `opptiai-titles`, the same as the slug. The REST namespace and internal admin slug remain `beepbeep-titles` for backwards compatibility with existing installs and options.
 
 == Changelog ==
+
+= 1.0.33 =
+* Fixed: Show one clear message when titles can't be generated, instead of a success message.
+* Improved: choosing a plan before you have an account now opens Create account, and keeps your chosen plan through sign-up.
+* Improved: after checkout, your plan shows as pending until payment is confirmed, then as active.
+* Improved: clearer wording when you reach your generation limit, with a See plans button.
+* Improved: after your first title is applied, a short note explains how Autopilot works.
+* Improved: clearer wording in the Help guide, Autopilot samples and rate limit messages.
+* Improved: translation readiness. Text now uses the plugin's WordPress.org text domain.
 
 = 1.0.32 =
 * Improved: after you connect your account, the Library opens with your page and one Optimise button ready.
@@ -324,6 +333,9 @@ WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain, R
 * Plugin Check and WordPress.org packaging readiness.
 
 == Upgrade Notice ==
+= 1.0.33 =
+Shows one clear message when titles can't be generated, keeps your chosen plan through sign-up, and shows your plan as pending until payment is confirmed.
+
 = 1.0.32 =
 Runs on PHP 7.4 and newer, opens the Library ready to optimise after you connect, and asks before sharing any usage stats.
 

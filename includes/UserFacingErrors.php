@@ -20,7 +20,7 @@ class UserFacingErrors {
      * upgrade wording here.
      */
     public static function provider_unavailable_message(): string {
-        return __( "Couldn't generate right now. Please try again later.", 'beepbeep-titles' );
+        return __( "Couldn't generate right now. Please try again later.", 'opptiai-titles' );
     }
 
     /**
@@ -80,7 +80,7 @@ class UserFacingErrors {
             $message = trim( (string) $error->get_error_message() );
         }
         if ( $message === '' || self::looks_like_error_code( $message ) ) {
-            return __( "Couldn't generate. Please try again later.", 'beepbeep-titles' );
+            return __( "Couldn't generate. Please try again later.", 'opptiai-titles' );
         }
         return $message;
     }

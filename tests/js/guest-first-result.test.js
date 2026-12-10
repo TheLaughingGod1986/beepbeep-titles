@@ -45,7 +45,7 @@ describe( 'guest first result', () => {
 		const p = await runDrawer( new api.ApiError( 'Create an account', { code: 'GUEST_SIGNUP_REQUIRED', status: 401 } ) );
 		expect( api.generateSingle ).toHaveBeenCalledWith( { postId: 7 } );
 		expect( p.onClose ).toHaveBeenCalled();
-		expect( p.onNeedsAccount ).toHaveBeenCalledWith( expect.objectContaining( { id: 7 } ) );
+		expect( p.onNeedsAccount ).toHaveBeenCalledWith( expect.objectContaining( { id: 7 } ), expect.objectContaining( { code: 'GUEST_SIGNUP_REQUIRED' } ) );
 		expect( p.onPaywall ).not.toHaveBeenCalled();
 		expect( p.onToast ).not.toHaveBeenCalled();
 	} );

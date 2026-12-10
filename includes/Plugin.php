@@ -140,7 +140,7 @@ class Plugin {
                         '%d new optimisation opportunity was found on your last scheduled scan.',
                         '%d new optimisation opportunities were found on your last scheduled scan.',
                         $new_issues,
-                        'beepbeep-titles'
+                        'opptiai-titles'
                     ),
                     $new_issues
                 ),
@@ -270,7 +270,7 @@ class Plugin {
             $this->queue_admin_notice(
                 sprintf(
                     /* translators: 1: post title, 2: error message */
-                    __( 'OpptiAI Titles could not auto-generate SEO for “%1$s”: %2$s', 'beepbeep-titles' ),
+                    __( 'OpptiAI Titles could not auto-generate SEO for “%1$s”: %2$s', 'opptiai-titles' ),
                     $post->post_title,
                     UserFacingErrors::notice_detail( $result )
                 ),

@@ -33,7 +33,7 @@ final class Excessive_Punctuation_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_REVIEW,
             10,
-            __( 'This title has unusually heavy punctuation, which can look like clickbait in search results and get flagged by some search engines.', 'beepbeep-titles' )
+            __( 'This title has unusually heavy punctuation, which can look like clickbait in search results and get flagged by some search engines.', 'opptiai-titles' )
         );
     }
 }

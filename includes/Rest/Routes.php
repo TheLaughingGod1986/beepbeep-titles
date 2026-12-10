@@ -228,6 +228,7 @@ class Routes {
             'args'                => [
                 'plan'     => [ 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ],
                 'price_id' => [ 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ],
+                'surface'  => [ 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ],
             ],
         ] );
 
@@ -400,7 +401,7 @@ class Routes {
         if ( $post_id <= 0 ) {
             return new \WP_Error(
                 'rest_post_invalid_id',
-                __( 'Invalid page.', 'beepbeep-titles' ),
+                __( 'Invalid page.', 'opptiai-titles' ),
                 [ 'status' => 400 ]
             );
         }
@@ -408,7 +409,7 @@ class Routes {
         if ( ! get_post( $post_id ) ) {
             return new \WP_Error(
                 'rest_post_invalid_id',
-                __( 'Page not found. It may have been deleted — run Quick Scan to refresh.', 'beepbeep-titles' ),
+                __( 'Page not found. It may have been deleted. Run Quick Scan to refresh.', 'opptiai-titles' ),
                 [ 'status' => 404 ]
             );
         }

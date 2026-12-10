@@ -15,6 +15,8 @@
 
 namespace BeepBeep_Titles\Api;
 
+use BeepBeep_Titles\Pricing;
+
 defined( 'ABSPATH' ) || exit;
 
 class Client {
@@ -64,8 +66,9 @@ class Client {
      */
     public function generate( array $page, array $options, ?array $previous = null, string $source = self::SOURCE_DEFAULT ) {
         $body = [
-            'page'    => $page,
-            'options' => $options,
+            'plugin_id' => BEEPTI_PLUGIN_ID,
+            'page'      => $page,
+            'options'   => $options,
         ];
         if ( $previous !== null ) {
             $body['previous'] = $previous;
@@ -88,15 +91,17 @@ class Client {
     public function generate_guest( array $page, array $options, $previous = null ) {
         $trial_hash = $this->site_hash();
         $body = [
+            'plugin_id'       => BEEPTI_PLUGIN_ID,
             'page'            => $page,
             'options'         => $options,
             'trial_mode'      => true,
             'trial_site_hash' => $trial_hash,
+            'trial_site_url'  => get_site_url(),
         ];
         if ( is_array( $previous ) ) {
             $body['previous'] = $previous;
         }
-        return $this->do_request( 'POST', '/api/titles/generate', $body, 90, true, self::guest_headers( $this->headers(), $trial_hash ) );
+        return $this->do_request( 'POST', '/api/titles/generate', $body, 90, true, self::guest_headers( $this->headers(), $trial_hash, get_site_url() ) );
     }
 
     /**
@@ -105,14 +110,21 @@ class Client {
      *
      * @param array  $headers    Full header set from headers().
      * @param string $trial_hash Site hash used for the per-site guest allowance.
+     * @param string $site_url   Site URL (get_site_url()). The backend keys the
+     *                           guest allowance on this, the same URL that
+     *                           registration sends, so both resolve to one site.
+     *                           Left as the caller's X-Site-URL when empty.
      * @return array
      */
-    public static function guest_headers( array $headers, string $trial_hash ): array {
+    public static function guest_headers( array $headers, string $trial_hash, string $site_url = '' ): array {
         foreach ( [ 'X-License-Key', 'X-Site-Hash', 'X-Site-Key', 'X-Install-Hash', 'X-Site-Fingerprint', 'Authorization', 'X-API-Key' ] as $name ) {
             unset( $headers[ $name ] );
         }
         $headers['X-Trial-Mode']      = 'true';
         $headers['X-Trial-Site-Hash'] = $trial_hash;
+        if ( $site_url !== '' ) {
+            $headers['X-Site-URL'] = $site_url;
+        }
         return $headers;
     }
 
@@ -126,9 +138,10 @@ class Client {
      */
     public function submit_job( array $pages, array $options, array $context = [] ) {
         $body = [
-            'pages'    => array_values( $pages ),
-            'options'  => $options,
-            'priority' => 'normal',
+            'plugin_id' => BEEPTI_PLUGIN_ID,
+            'pages'     => array_values( $pages ),
+            'options'   => $options,
+            'priority'  => 'normal',
         ];
         if ( ! empty( $context ) ) {
             $body['context'] = $context;
@@ -145,7 +158,7 @@ class Client {
     public function poll_job( string $job_id ) {
         $job_id = trim( $job_id );
         if ( $job_id === '' ) {
-            return new \WP_Error( 'beepti_invalid_job', __( 'Invalid job id.', 'beepbeep-titles' ), [ 'status' => 400 ] );
+            return new \WP_Error( 'beepti_invalid_job', __( 'Invalid job id.', 'opptiai-titles' ), [ 'status' => 400 ] );
         }
         return $this->request( 'GET', '/api/titles/jobs/' . rawurlencode( $job_id ), null, 60 );
     }
@@ -207,9 +220,16 @@ class Client {
         return is_string( $email ) ? $email : '';
     }
 
-    /** Create a Stripe Checkout session; returns { url } to redirect to. */
-    public function create_checkout( string $price_id, string $success_url, string $cancel_url, string $plan = '' ) {
-        return $this->request( 'POST', '/billing/checkout', [
+    /**
+     * Create a Stripe Checkout session; returns { url } to redirect to.
+     *
+     * @param string $surface Where the upgrade button was clicked (fixed label).
+     *                        Tagged through Pricing::params(), the one place that
+     *                        sets plugin and utm_* for pricing.
+     */
+    public function create_checkout( string $price_id, string $success_url, string $cancel_url, string $plan = '', string $surface = Pricing::DEFAULT_SURFACE ) {
+        return $this->request( 'POST', '/billing/checkout', Pricing::params( $surface ) + [
+            'plugin_id'   => BEEPTI_PLUGIN_ID,
             'priceId'     => $price_id,
             'successUrl'  => $success_url,
             'cancelUrl'   => $cancel_url,
@@ -523,7 +543,7 @@ class Client {
         if ( ! $this->has_license() ) {
             return new \WP_Error(
                 'beepti_no_license',
-                __( 'No OpptiAI license key is configured.', 'beepbeep-titles' ),
+                __( 'No OpptiAI license key is configured.', 'opptiai-titles' ),
                 [ 'status' => 401, 'code' => 'INVALID_LICENSE' ]
             );
         }
@@ -551,7 +571,7 @@ class Client {
         if ( $body !== null && in_array( $method, [ 'POST', 'PUT', 'PATCH' ], true ) ) {
             $json = wp_json_encode( $body );
             if ( $json === false ) {
-                return new \WP_Error( 'beepti_encode_error', __( 'Failed to encode request.', 'beepbeep-titles' ), [ 'status' => 500 ] );
+                return new \WP_Error( 'beepti_encode_error', __( 'Failed to encode request.', 'opptiai-titles' ), [ 'status' => 500 ] );
             }
             $args['body'] = $json;
         }
@@ -644,7 +664,7 @@ class Client {
         if ( $message === '' ) {
             $message = sprintf(
                 /* translators: %d: HTTP status code */
-                __( 'The OpptiAI service returned an error (HTTP %d).', 'beepbeep-titles' ),
+                __( 'The OpptiAI service returned an error (HTTP %d).', 'opptiai-titles' ),
                 $status
             );
         }
@@ -673,8 +693,8 @@ class Client {
             return new \WP_Error(
                 'beepti_no_account_license',
                 $action === 'register'
-                    ? __( 'Account created, but no license key was returned. Visit your OpptiAI dashboard to claim one.', 'beepbeep-titles' )
-                    : __( 'Signed in, but no license key is attached to this account yet. Visit your OpptiAI dashboard to claim one.', 'beepbeep-titles' ),
+                    ? __( 'Account created, but no license key was returned. Visit your OpptiAI dashboard to claim one.', 'opptiai-titles' )
+                    : __( 'Signed in, but no license key is attached to this account yet. Visit your OpptiAI dashboard to claim one.', 'opptiai-titles' ),
                 [ 'status' => 422, 'code' => 'NO_ACCOUNT_LICENSE' ]
             );
         }

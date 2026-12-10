@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { Icon, Button } from '../components';
 import { Row, Stack } from '../ui';
 import { Modal } from './Modal';
@@ -7,12 +8,12 @@ const DOCS_URL = 'https://oppti.dev/docs/titles';
 const steps = [
     {
         icon: 'user',
-        title: 'Connect your account',
-        body: 'Scan and review metadata locally. Connect OpptiAI when you want external AI generation.',
+        title: __( 'Connect your account', 'opptiai-titles' ),
+        body: __( 'Scan and review metadata on your site. Connect your account when you want AI-written titles and meta.', 'opptiai-titles' ),
         benefits: [
-            'No credit card required',
-            'Connect your account to get started',
-            'Works with Yoast, Rank Math and AIOSEO',
+            __( 'No credit card required', 'opptiai-titles' ),
+            __( 'Connect your account to generate titles and meta', 'opptiai-titles' ),
+            __( 'Works with Yoast, Rank Math and AIOSEO', 'opptiai-titles' ),
         ],
     },
     {
@@ -42,7 +43,7 @@ const steps = [
         benefits: [
             'Edit before publishing',
             'Regenerate if needed',
-            'Publish to your SEO plugin',
+            __( 'Publish your new titles and meta', 'opptiai-titles' ),
         ],
     },
 ];

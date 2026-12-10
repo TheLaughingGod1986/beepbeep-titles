@@ -33,6 +33,7 @@ namespace {
 
 	$root = dirname( __DIR__, 2 );
 	require $root . '/includes/Api/Client.php';
+	require $root . '/includes/Pricing.php';
 	use BeepBeep_Titles\Api\Client;
 
 	function rs_assert( $cond, $label ) {

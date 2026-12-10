@@ -37,7 +37,7 @@ final class Title_Too_Long_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_WARNING,
             20,
-            __( 'This title may be truncated in some search results. Consider tightening it so the most important words appear first.', 'beepbeep-titles' )
+            __( 'This title may be truncated in some search results. Consider tightening it so the most important words appear first.', 'opptiai-titles' )
         );
     }
 }

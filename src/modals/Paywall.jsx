@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { __ } from '@wordpress/i18n';
 import { Icon, Button } from '../components';
 import { Modal } from './Modal';
+import { SameEmailNote } from '../components/SameEmailNote';
+import { isLimitHitTrigger, limitHitHeadline, limitHitBody, limitHitReset, SEE_PLANS_LABEL } from '../limitHit';
 import { fetchPlans, getInitialData } from '../api';
 import { getUsdPlan, getUsdPriceId } from '../billingPlansCatalog';
 import {
@@ -38,6 +41,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     const [plansLoading, setPlansLoading] = useState( false );
     const [checkoutBusy, setCheckoutBusy] = useState( null ); // 'pro' | 'starter' | 'credits' | null
     const [showMore, setShowMore] = useState( false );
+    const plansRef = useRef( null );
 
     // Pull live Stripe-backed pricing so the modal can never drift.
     useEffect( () => {
@@ -130,17 +134,21 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
 
     const checkout = ( planId ) => {
         if ( checkoutBusy ) return;
-        if ( ! connected ) {
-            onConnect?.();
-            return;
-        }
         const plan = ( plans || [] ).find( p => p.id === planId || ( planId === 'pro' && p.id === 'growth' ) );
         const usdPriceId = isUsClient ? ( billingCfg.usdPriceIds?.[ planId === 'growth' ? 'pro' : planId ] || getUsdPriceId( planId ) ) : null;
-        const checkoutArgs = usdPriceId
-            ? { plan: planId, priceId: usdPriceId }
-            : ( plan?.priceId
-                ? { plan: planId, priceId: plan.priceId }
-                : { plan: planId } );
+        const checkoutArgs = {
+            ...( usdPriceId
+                ? { plan: planId, priceId: usdPriceId }
+                : ( plan?.priceId
+                    ? { plan: planId, priceId: plan.priceId }
+                    : { plan: planId } ) ),
+            surface: trigger,
+        };
+        if ( ! connected ) {
+            // Hand the chosen plan to Create account so checkout carries on with it.
+            onConnect?.( checkoutArgs );
+            return;
+        }
         setCheckoutBusy( planId );
         // Clear the busy flag if the opener stays on this screen (failure toast /
         // portal). Success navigates away via Stripe so unmount covers it.
@@ -155,7 +163,19 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     const onStarter = () => checkout( 'starter' );
     const onCredits = () => checkout( 'credits' );
 
+    // Allowance used up (monthly or daily): limit-hit copy, with the page count
+    // from the local scan. A 1-credit shortfall keeps its own message.
+    const limitHit = ! featureGate && isLimitHitTrigger( trigger ) && ! showInsufficient;
+    const limitBody  = limitHit ? limitHitBody( stats?.needs_attention ) : '';
+    const limitReset = limitHit ? limitHitReset( trigger ) : '';
+    const seePlans = () => {
+        if ( plansRef.current && typeof plansRef.current.scrollIntoView === 'function' ) {
+            plansRef.current.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+        }
+    };
+
     const showScanGaps = ! featureGate
+        && ! limitHit
         && ( missingTitles !== null || missingMeta !== null )
         && ( ( missingTitles || 0 ) > 0 || ( missingMeta || 0 ) > 0 );
     // Total detected issues drives the dynamic, problem-framed primary CTA.
@@ -197,14 +217,19 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     <h2 style={{ fontSize: 25, fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.15, margin: '0 0 8px', maxWidth: 560 }}>
                         {autopilotGate
                                 ? 'Autopilot is included from Starter'
+                                : limitHit
+                                    ? limitHitHeadline( trigger )
                                 : showInsufficient
                                     ? 'Not enough credits for this page'
                                     : showScanGaps
                                         ? 'We found SEO issues on your site'
                                         : 'Add OpptiAI service credits'}
                     </h2>
+                    { ( ! limitHit || limitBody || limitReset ) && (
                     <p style={{ fontSize: 14.5, color: 'var(--text-2)', lineHeight: 1.5, margin: '0 0 16px', maxWidth: 580 }}>
-                        {autopilotGate
+                        {limitHit
+                            ? <>{limitBody}{ limitBody && limitReset ? ' ' : '' }{limitReset}</>
+                            : autopilotGate
                                 ? <>Hands-off page SEO, where you choose a tone and get automatic titles and meta on new posts, is included with every paid plan, from Starter up.</>
                                 : showInsufficient
                                     ? insufficientCreditsMessage( remainingCredits, pageCost )
@@ -212,6 +237,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                                         ? <>Some of your content is missing SEO metadata. OpptiAI service credits can be used for manual, bulk, or Autopilot requests.</>
                                         : <>Choose the external-service credit allowance that fits your expected AI generation volume. Local scanning and editing remain available on every plan.</> }
                     </p>
+                    ) }
 
                     {showScanGaps && (
                         <div style={{ borderRadius: R, border: '1px solid var(--warn-border)', background: 'var(--warn-soft)', padding: '14px 16px', marginBottom: 14 }}>
@@ -243,11 +269,13 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     )}
 
                     {/* ── Primary action — problem-framed dynamic CTA, kept above the fold ── */}
-                    <Button variant="pro" size="lg" full icon={needsSignIn ? 'user' : 'zap'} onClick={onPro} disabled={(!proAvailable && !needsSignIn) || !!checkoutBusy || plansLoading} style={{ paddingTop: 15, paddingBottom: 15, fontSize: 16 }}>
-                        {!proAvailable && !needsSignIn
+                    <Button variant="pro" size="lg" full icon={limitHit && ! needsSignIn ? 'arrow-right' : ( needsSignIn ? 'user' : 'zap' )} onClick={limitHit && ! needsSignIn ? seePlans : onPro} disabled={limitHit && ! needsSignIn ? false : ( (!proAvailable && !needsSignIn) || !!checkoutBusy || plansLoading )} style={{ paddingTop: 15, paddingBottom: 15, fontSize: 16 }}>
+                        {limitHit && ! needsSignIn
+                            ? SEE_PLANS_LABEL
+                            : !proAvailable && !needsSignIn
                             ? 'Growth temporarily unavailable'
                             : needsSignIn
-                                ? 'Sign in to upgrade'
+                                ? __( 'Create account to upgrade', 'opptiai-titles' )
                                 : checkoutBusy === 'pro'
                                     ? 'Opening Stripe Checkout…'
                                     : plansLoading
@@ -258,9 +286,10 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                         {!proAvailable && !needsSignIn
                             ? 'This plan is being updated. Please try again shortly or contact support.'
                             : needsSignIn
-                                ? 'Create a free account or sign in, then choose Starter or Growth at checkout.'
+                                ? __( 'Create an account or sign in, then carry on to checkout with the plan you chose.', 'opptiai-titles' )
                                 : 'Adds remote AI generation credits. All local plugin features remain available on every service plan.' }
                     </p>
+                    <SameEmailNote style={{ textAlign: 'center' }}/>
 
                     {/* Checkout confidence signals — right beside the button */}
                     <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '6px 16px', margin: '12px 0 0', fontSize: 11.5, color: 'var(--text-3)' }}>
@@ -285,7 +314,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                 </div>
 
                 {/* ── Section 3: Pricing (Pro dominant) ── */}
-                <div className="beepti-pw__section" style={{ padding: '22px 40px 4px' }}>
+                <div ref={plansRef} className="beepti-pw__section" style={{ padding: '22px 40px 4px' }}>
                     <div className="beepti-pw__plans">
                         {/* Free — current plan, intentionally quietest (trial tier) */}
                         <div className="beepti-pw__plan beepti-pw__plan--free" style={{ border: '1px solid var(--hairline)', background: 'var(--bg-sunken)', opacity: 0.85 }}>
@@ -372,7 +401,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     {starterPlan && (
                         <Button variant="secondary" size="md" full onClick={onStarter} disabled={(!starterAvailable && !needsSignIn) || !!checkoutBusy || plansLoading} style={{ background: 'var(--surface)', color: 'var(--text-2)', border: '1px solid var(--border-strong)', fontSize: 13.5 }}>
                             {needsSignIn
-                                ? 'Sign in to view Starter'
+                                ? __( 'Create account to view Starter', 'opptiai-titles' )
                                 : checkoutBusy === 'starter'
                                     ? 'Opening Stripe Checkout…'
                                     : starterAvailable ? `Or start with Starter · ${starterPrice}/month` : 'Starter temporarily unavailable'}

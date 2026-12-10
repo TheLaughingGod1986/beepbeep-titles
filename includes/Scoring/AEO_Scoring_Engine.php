@@ -106,7 +106,7 @@ final class AEO_Scoring_Engine {
     public static function disclaimer(): string {
         return __(
             'This score reviews whether the page clearly explains its topic, answers likely questions and presents information in a structure that search engines and AI systems may understand. It is not a guarantee of inclusion in any AI-generated answer.',
-            'beepbeep-titles'
+            'opptiai-titles'
         );
     }
 }

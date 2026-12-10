@@ -6,6 +6,7 @@ import { isPaywall, needsAccount, errorToast, isProviderFailure, userFacingGener
 import { contentSubtitle } from '../contentType';
 import { __ } from '@wordpress/i18n';
 import { internalLinkingNextAudit } from '../quota';
+import { AUTOPILOT_INVITE_LINE, AUTOPILOT_INVITE_ACTION, autopilotInviteSeen, markAutopilotInviteSeen, shouldInviteAutopilot } from '../autopilotInvite';
 
 /* ── Generation drawer ─────────────────────────────────────────────── */
 const ASSISTANT_PHRASES = [
@@ -83,10 +84,20 @@ const startBulkJob = ( key, postIds ) => {
     return p;
 };
 
-export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, onNeedsAccount, onApiError, onEntitlement, onToast, internalLinkingCompanion }) => {
+export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, onNeedsAccount, onApiError, onEntitlement, onToast, internalLinkingCompanion, autopilotInviteAllowed = false, onAutopilot }) => {
     const [phase, setPhase]     = useState( 'idle' ); // idle | thinking | done
     const [results, setResults] = useState( [] );
     const pagesKey = ( pages || [] ).map( ( p ) => p.id ).join( ',' );
+    // One Autopilot line after the first applied title: read the local "seen"
+    // flag each time the drawer opens, and set it once the line has shown.
+    const [inviteSeen, setInviteSeen] = useState( true );
+    useEffect( () => { if ( open ) setInviteSeen( autopilotInviteSeen() ); }, [open] );
+    const showAutopilotInvite = phase === 'done' && shouldInviteAutopilot( {
+        successfulCount: results.filter( ( r ) => r.status === 'completed' ).length,
+        autopilotOn: ! autopilotInviteAllowed,
+        seen: inviteSeen,
+    } );
+    useEffect( () => { if ( showAutopilotInvite ) markAutopilotInviteSeen(); }, [showAutopilotInvite] );
 
     useEffect( () => {
         if ( !open ) {
@@ -155,7 +166,7 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                     // Guest first result not available (or used up): ask for an
                     // account and keep the picked page for after connect.
                     onClose();
-                    onNeedsAccount( pagesSnap[0] || null );
+                    onNeedsAccount( pagesSnap[0] || null, err );
                     return;
                 }
                 if ( isPaywall( err ) ) {
@@ -289,6 +300,12 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                     ) )}
                     {phase === 'thinking' && upcoming && (
                         <GenPlaceholderRow page={upcoming} index={done}/>
+                    )}
+                    {showAutopilotInvite && (
+                        <div data-beepti-autopilot-invite="" style={{ margin: '12px 0 4px', padding: '10px 12px', background: 'var(--primary-soft)', border: '1px solid var(--primary-border)', borderRadius: 'var(--r-sm)', fontSize: 12.5, color: 'var(--primary-ink)', lineHeight: 1.45, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <span>{AUTOPILOT_INVITE_LINE}</span>
+                            <Button variant="secondary" size="sm" onClick={() => { onComplete?.( { total, successfulCount, failedCount } ); onAutopilot?.(); }}>{AUTOPILOT_INVITE_ACTION}</Button>
+                        </div>
                     )}
                     {allDone && successfulCount > 0 && (
                         <NextAuditCard companion={internalLinkingCompanion}/>
@@ -497,16 +514,16 @@ const NextAuditCard = ( { companion } ) => {
     return (
         <div className="beepti-next-audit" style={{ marginTop: 14, padding: '14px 16px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-2)' }}>
             <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 4 }}>
-                {__( 'Next free audit', 'beepbeep-titles' )}
+                {__( 'Next free audit', 'opptiai-titles' )}
             </div>
             <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
-                {__( 'Titles done. Check your internal links next.', 'beepbeep-titles' )}
+                {__( 'Titles done. Check your internal links next.', 'opptiai-titles' )}
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10 }}>
-                {__( 'OpptiAI Internal Linking scans your site for free and shows the orphan pages no other page links to.', 'beepbeep-titles' )}
+                {__( 'OpptiAI Internal Linking scans your site for free and shows the orphan pages no other page links to.', 'opptiai-titles' )}
             </div>
             <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600, color: 'var(--primary-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {__( 'Get the free Internal Linking audit', 'beepbeep-titles' )}
+                {__( 'Get the free Internal Linking audit', 'opptiai-titles' )}
                 <Icon name="arrow-right" size={13}/>
             </a>
         </div>

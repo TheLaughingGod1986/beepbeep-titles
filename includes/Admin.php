@@ -26,8 +26,8 @@ class Admin {
 
     public function register_menus(): void {
         add_menu_page(
-            __( 'OpptiAI Titles', 'beepbeep-titles' ),
-            __( 'OpptiAI Titles', 'beepbeep-titles' ),
+            __( 'OpptiAI Titles', 'opptiai-titles' ),
+            __( 'OpptiAI Titles', 'opptiai-titles' ),
             'edit_posts',
             BEEPTI_SLUG,
             [ $this, 'render_page' ],
@@ -75,7 +75,7 @@ class Admin {
         );
 
         if ( function_exists( 'wp_set_script_translations' ) ) {
-            wp_set_script_translations( 'beepti-admin', 'beepbeep-titles' );
+            wp_set_script_translations( 'beepti-admin', 'opptiai-titles' );
         }
 
         // Localize initial state so the React app can hydrate immediately.
@@ -201,9 +201,9 @@ class Admin {
             'OpptiAI Alt Text'
         );
         $labels = [
-            'active'    => __( 'Open ALT Text', 'beepbeep-titles' ),
-            'installed' => __( 'Activate ALT Text', 'beepbeep-titles' ),
-            'missing'   => __( 'Install ALT Text', 'beepbeep-titles' ),
+            'active'    => __( 'Open ALT Text', 'opptiai-titles' ),
+            'installed' => __( 'Activate ALT Text', 'opptiai-titles' ),
+            'missing'   => __( 'Install ALT Text', 'opptiai-titles' ),
         ];
         $companion['label'] = $labels[ $companion['state'] ] ?? $companion['label'];
         return $companion;
@@ -233,9 +233,9 @@ class Admin {
             'OpptiAI Internal Linking'
         );
         $labels = [
-            'active'    => __( 'Open Internal Linking', 'beepbeep-titles' ),
-            'installed' => __( 'Activate Internal Linking', 'beepbeep-titles' ),
-            'missing'   => __( 'Install Internal Linking', 'beepbeep-titles' ),
+            'active'    => __( 'Open Internal Linking', 'opptiai-titles' ),
+            'installed' => __( 'Activate Internal Linking', 'opptiai-titles' ),
+            'missing'   => __( 'Install Internal Linking', 'opptiai-titles' ),
         ];
         $companion['label'] = $labels[ $companion['state'] ] ?? $companion['label'];
         return $companion;

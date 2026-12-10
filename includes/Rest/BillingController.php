@@ -8,6 +8,7 @@
 namespace BeepBeep_Titles\Rest;
 
 use BeepBeep_Titles\Api\Client;
+use BeepBeep_Titles\Pricing;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -70,7 +71,7 @@ class BillingController {
         $password = (string) $req->get_param( 'password' );
 
         if ( $email === '' || ! is_email( $email ) || $password === '' ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'Enter your account email and password.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'Enter your account email and password.', 'opptiai-titles' ) ], 400 );
         }
 
         $adopted = $this->maybe_connect_shared_license();
@@ -103,11 +104,11 @@ class BillingController {
         $password = (string) $req->get_param( 'password' );
 
         if ( $email === '' || ! is_email( $email ) || $password === '' ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'Enter an email and password to create your account.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'Enter an email and password to create your account.', 'opptiai-titles' ) ], 400 );
         }
 
         if ( strlen( $password ) < 8 ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'WEAK_PASSWORD', 'message' => __( 'Use at least 8 characters for your password.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'WEAK_PASSWORD', 'message' => __( 'Use at least 8 characters for your password.', 'opptiai-titles' ) ], 400 );
         }
 
         $adopted = $this->maybe_connect_shared_license();
@@ -192,14 +193,15 @@ class BillingController {
         }
 
         if ( $price_id === '' ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'No plan or price selected.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_REQUEST', 'message' => __( 'No plan or price selected.', 'opptiai-titles' ) ], 400 );
         }
 
         $base    = admin_url( 'admin.php?page=' . BEEPTI_SLUG );
         $success = add_query_arg( 'beepti_billing', 'success', $base );
         $cancel  = add_query_arg( 'beepti_billing', 'cancelled', $base );
 
-        $result = $this->client->create_checkout( $price_id, $success, $cancel, $plan );
+        $surface = Pricing::surface( $req->get_param( 'surface' ) );
+        $result  = $this->client->create_checkout( $price_id, $success, $cancel, $plan, $surface );
         if ( is_wp_error( $result ) ) {
             return ErrorResponder::from_wp_error( $result );
         }
@@ -210,7 +212,7 @@ class BillingController {
     public function billing_checkout_email_link( \WP_REST_Request $req ): \WP_REST_Response {
         $session_id = (string) $req->get_param( 'session_id' );
         if ( ! preg_match( '/^cs_(live|test)_[A-Za-z0-9]+$/', $session_id ) ) {
-            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_SESSION_ID', 'message' => __( 'This checkout link is not valid. Please start checkout again.', 'beepbeep-titles' ) ], 400 );
+            return new \WP_REST_Response( [ 'success' => false, 'code' => 'INVALID_SESSION_ID', 'message' => __( 'This checkout link is not valid. Please start checkout again.', 'opptiai-titles' ) ], 400 );
         }
         $result = $this->client->email_checkout_link( $session_id );
         if ( is_wp_error( $result ) ) {

@@ -1,5 +1,6 @@
 import { QUOTA_DEFAULTS } from './quota';
 import { restUrl } from './restUrl';
+import { pricingSurface } from './pricing';
 
 /**
  * OpptiAI Titles — WordPress REST client.
@@ -198,10 +199,13 @@ export async function fetchPlans() {
 }
 
 /** Start a Stripe Checkout. `plan` is 'starter' | 'pro' | 'agency' | 'credits'. Resolves to { url }. */
-export async function createCheckout( { plan, priceId } = {} ) {
+export async function createCheckout( { plan, priceId, surface } = {} ) {
     const body = {};
     if ( plan ) body.plan = plan;
     if ( priceId ) body.price_id = priceId;
+    // Fixed label for where the upgrade was clicked. The server tags plugin
+    // and utm_* from it (includes/Pricing.php); nothing personal is sent.
+    body.surface = pricingSurface( surface );
     return request( 'POST', '/billing/checkout', body );
 }
 

@@ -18,6 +18,8 @@ describe( 'limit-hit copy', () => {
 		expect( lh.limitHitBody( 1 ) ).toBe( '1 page on this site still needs a better title. A paid plan covers the rest.' );
 		expect( lh.limitHitBody( 0 ) ).toBe( '' );
 		expect( lh.limitHitBody( undefined ) ).toBe( '' );
+		expect( lh.limitHitBody( 12, 'daily-limit' ) ).toBe( '' );
+		expect( lh.limitHitBody( 12, 'monthly-limit' ) ).toBe( '12 pages on this site still need better titles. A paid plan covers the rest.' );
 	} );
 
 	test( 'reset line is monthly only, button says See plans', () => {
@@ -58,4 +60,13 @@ describe( 'Autopilot invite after the first applied title', () => {
 		expect( inv.shouldInviteAutopilot( { successfulCount: 0, autopilotOn: false, seen: false } ) ).toBe( false );
 		expect( inv.shouldInviteAutopilot( { successfulCount: 3, autopilotOn: true, seen: false } ) ).toBe( false );
 	} );
+} );
+
+test( 'Marketing sign-off copy for 1.0.33', () => {
+	const fs = require( 'fs' );
+	expect( inv.AUTOPILOT_INVITE_LINE ).toBe( 'Want this on every new post? Autopilot is included in Starter, Growth and Agency.' );
+	expect( inv.AUTOPILOT_INVITE_ACTION ).toBe( 'See Autopilot' );
+	expect( fs.readFileSync( 'src/screens/Autopilot.jsx', 'utf8' ) ).toContain( 'this is the cappuccino and latte art guide for home baristas,' );
+	expect( fs.readFileSync( 'src/screens/Autopilot.jsx', 'utf8' ) ).toContain( 'Built for commercial and product pages.' );
+	expect( fs.readFileSync( 'readme.txt', 'utf8' ) ).toContain( "* Fixed: show one clear message when titles can't be generated, instead of a success message." );
 } );

@@ -89,7 +89,7 @@ export const RATE_LIMIT_MESSAGE = __( 'Too many requests right now. Please try a
 
 export function rateLimitToast() {
     return {
-        message: __( 'Slow down a moment', 'opptiai-titles' ),
+        message: __( 'Too many requests', 'opptiai-titles' ),
         sub: RATE_LIMIT_MESSAGE,
         icon: 'info',
         tone: 'warn',

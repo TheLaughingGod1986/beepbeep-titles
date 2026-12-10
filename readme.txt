@@ -198,7 +198,7 @@ WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain is
 == Changelog ==
 
 = 1.0.33 =
-* Fixed: Show one clear message when titles can't be generated, instead of a success message.
+* Fixed: show one clear message when titles can't be generated, instead of a success message.
 * Improved: choosing a plan before you have an account now opens Create account, and keeps your chosen plan through sign-up.
 * Improved: after checkout, your plan shows as pending until payment is confirmed, then as active.
 * Improved: clearer wording when you reach your generation limit, with a See plans button.

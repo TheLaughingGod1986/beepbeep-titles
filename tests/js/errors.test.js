@@ -76,7 +76,7 @@ describe( 'errorToast', () => {
 
 	test( 'RATE_LIMIT_EXCEEDED asks to slow down', () => {
 		const toast = errorToast( { code: 'RATE_LIMIT_EXCEEDED' } );
-		expect( toast.message ).toBe( 'Slow down a moment' );
+		expect( toast.message ).toBe( 'Too many requests' );
 		expect( toast.icon ).toBe( 'info' );
 	} );
 

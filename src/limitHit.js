@@ -16,8 +16,11 @@ export function limitHitHeadline( trigger ) {
         : __( "You've used this month's generations", 'opptiai-titles' );
 }
 
-/** Body line with the page count, or '' when the count is unknown or zero. */
-export function limitHitBody( pagesNeeding ) {
+/** Body line with the page count, or '' when the count is unknown or zero. Daily limit: '' (headline only). */
+export function limitHitBody( pagesNeeding, trigger ) {
+    if ( trigger === 'daily-limit' ) {
+        return '';
+    }
     const n = Number( pagesNeeding );
     if ( ! Number.isFinite( n ) || n < 1 ) {
         return '';

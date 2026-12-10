@@ -7,10 +7,10 @@ import { __ } from '@wordpress/i18n';
 export const AUTOPILOT_INVITE_KEY = 'beepti_autopilot_invite_seen';
 
 export const AUTOPILOT_INVITE_LINE = __(
-    'Autopilot can write titles and meta for new pages when you publish them.',
+    'Want this on every new post? Autopilot is included in Starter, Growth and Agency.',
     'opptiai-titles'
 );
-export const AUTOPILOT_INVITE_ACTION = __( 'Turn on Autopilot', 'opptiai-titles' );
+export const AUTOPILOT_INVITE_ACTION = __( 'See Autopilot', 'opptiai-titles' );
 
 /** @param {{getItem:Function}|null} [store] defaults to window.localStorage */
 export function autopilotInviteSeen( store = defaultStore() ) {

@@ -166,7 +166,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     // Allowance used up (monthly or daily): limit-hit copy, with the page count
     // from the local scan. A 1-credit shortfall keeps its own message.
     const limitHit = ! featureGate && isLimitHitTrigger( trigger ) && ! showInsufficient;
-    const limitBody  = limitHit ? limitHitBody( stats?.needs_attention ) : '';
+    const limitBody  = limitHit ? limitHitBody( stats?.needs_attention, trigger ) : '';
     const limitReset = limitHit ? limitHitReset( trigger ) : '';
     const seePlans = () => {
         if ( plansRef.current && typeof plansRef.current.scrollIntoView === 'function' ) {

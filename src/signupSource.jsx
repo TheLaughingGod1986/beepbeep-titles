@@ -6,17 +6,16 @@ import { Field, Input } from './ui';
  * Values must match the backend (licenses.signup_source) and PostHog.
  */
 export const SIGNUP_SOURCE_VALUES = [
-    'wporg_search', 'google', 'ai_assistant', 'oppti_site', 'friend_colleague', 'social', 'other',
+    'wporg', 'search', 'x', 'facebook_group', 'friend', 'other',
 ];
 
 export const signupSourceOptions = () => [
-    [ 'wporg_search', __( 'WordPress.org plugin search', 'beepbeep-titles' ) ],
-    [ 'google', __( 'Google or another search engine', 'beepbeep-titles' ) ],
-    [ 'ai_assistant', __( 'An AI assistant (ChatGPT, Claude, Gemini…)', 'beepbeep-titles' ) ],
-    [ 'oppti_site', __( 'The Oppti website or blog', 'beepbeep-titles' ) ],
-    [ 'friend_colleague', __( 'A friend or colleague', 'beepbeep-titles' ) ],
-    [ 'social', __( 'Social media', 'beepbeep-titles' ) ],
-    [ 'other', __( 'Other', 'beepbeep-titles' ) ],
+    [ 'wporg', __( 'WordPress.org', 'opptiai-titles' ) ],
+    [ 'search', __( 'Search engine', 'opptiai-titles' ) ],
+    [ 'x', __( 'X (Twitter)', 'opptiai-titles' ) ],
+    [ 'facebook_group', __( 'A Facebook group', 'opptiai-titles' ) ],
+    [ 'friend', __( 'A friend or colleague', 'opptiai-titles' ) ],
+    [ 'other', __( 'Other', 'opptiai-titles' ) ],
 ];
 
 /** Build the optional request fields. Blank / unknown = send nothing. */
@@ -32,7 +31,7 @@ export const signupSourcePayload = ( source, other ) => {
 
 export const SignupSourceField = ( { source, other, onSourceChange, onOtherChange, disabled } ) => (
     <>
-        <Field label={ __( 'How did you find us? (optional)', 'beepbeep-titles' ) }>
+        <Field label={ __( 'How did you find us? (optional)', 'opptiai-titles' ) }>
             <select
                 className="bbt-input"
                 value={ source }
@@ -42,14 +41,14 @@ export const SignupSourceField = ( { source, other, onSourceChange, onOtherChang
                     if ( e.target.value !== 'other' ) onOtherChange( '' );
                 } }
             >
-                <option value="">{ __( 'Choose one (optional)', 'beepbeep-titles' ) }</option>
+                <option value="">{ __( 'Choose one (optional)', 'opptiai-titles' ) }</option>
                 { signupSourceOptions().map( ( [ value, label ] ) => (
                     <option key={ value } value={ value }>{ label }</option>
                 ) ) }
             </select>
         </Field>
         { source === 'other' && (
-            <Field label={ __( 'Tell us where (optional)', 'beepbeep-titles' ) }>
+            <Field label={ __( 'Tell us where (optional)', 'opptiai-titles' ) }>
                 <Input
                     value={ other }
                     maxLength={ 200 }

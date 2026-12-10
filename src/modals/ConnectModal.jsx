@@ -134,11 +134,12 @@ export const ConnectModal = ({ open, onClose, onSuccess, initialMode = 'register
 
     const finish = ( res ) => {
         setDone( true );
-        // Brief success pause so the user sees the confirmation.
+        // Apply the connected state straight away; only the modal itself
+        // lingers for a brief success pause so the user sees the confirmation.
+        onSuccess?.( res );
         setTimeout( () => {
             reset();
             onClose();
-            onSuccess?.( res );
         }, 900 );
     };
 
@@ -182,8 +183,10 @@ export const ConnectModal = ({ open, onClose, onSuccess, initialMode = 'register
             const code = String( err?.code || '' ).toLowerCase();
             setError( authErrorMessage( err, mode, fallback ) );
             if ( mode === 'register' && ( err?.status === 409 || ['user_exists', 'site_has_license'].includes( code ) ) ) {
+                // Switch to sign-in but keep a visible reason; clearing it made the
+                // "already exists" message vanish before anyone could read it.
                 setMode( 'password' );
-                setError( null );
+                setError( 'An account with this email already exists. Enter your password to sign in.' );
             }
             setConnecting( false );
         }

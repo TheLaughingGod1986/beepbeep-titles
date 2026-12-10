@@ -5,6 +5,8 @@
  * jobs.js keep working. Fake timers + advanceTimersByTimeAsync drive the loop.
  */
 
+jest.mock( '@wordpress/i18n', () => ( { __: ( s ) => s } ), { virtual: true } );
+
 jest.mock( '../../src/api', () => ( {
 	...jest.requireActual( '../../src/api' ),
 	pollJob: jest.fn(),
@@ -106,5 +108,65 @@ describe( 'pollUntilComplete', () => {
 		controller.abort();
 
 		await expectation;
+	} );
+
+	test( 'retries a provider 503 once, then gives up', async () => {
+		const err = new ApiError( 'upstream', { code: 'UPSTREAM_RATE_LIMITED', status: 503 } );
+		pollJob
+			.mockRejectedValueOnce( err )
+			.mockRejectedValueOnce( err )
+			.mockResolvedValueOnce( completed() );
+
+		const promise = pollUntilComplete( 'job-503' );
+		const expectation = expect( promise ).rejects.toMatchObject( { code: 'UPSTREAM_RATE_LIMITED' } );
+		await jest.advanceTimersByTimeAsync( 8000 );
+		await expectation;
+		expect( pollJob ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	test( 'a single provider-503 retry can still complete the job', async () => {
+		pollJob
+			.mockRejectedValueOnce( new ApiError( 'upstream', { code: 'UPSTREAM_RATE_LIMITED', status: 503 } ) )
+			.mockResolvedValueOnce( completed( [ { id: 'a', status: 'completed' } ] ) );
+
+		const promise = pollUntilComplete( 'job-503-ok' );
+		await jest.advanceTimersByTimeAsync( 4000 );
+		await expect( promise ).resolves.toMatchObject( { status: 'completed' } );
+		expect( pollJob ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	test( 'stops the in-flight batch after the first provider-failed item', async () => {
+		pollJob.mockResolvedValueOnce( running( [
+			{ wp_post_id: 1, status: 'completed' },
+			{ wp_post_id: 2, status: 'failed', errorCode: 'UPSTREAM_RATE_LIMITED' },
+			{ wp_post_id: 3, status: 'pending' },
+		] ) );
+
+		const onItem = jest.fn();
+		const job = await pollUntilComplete( 'job-stop', { onItem } );
+
+		expect( job.status ).toBe( 'failed' );
+		expect( job.items.map( ( item ) => item.status ) ).toEqual( [ 'completed', 'failed', 'failed' ] );
+		expect( onItem ).toHaveBeenCalledTimes( 3 );
+		expect( pollJob ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	test( 'does not stop a mixed job whose failure is not a provider outage', async () => {
+		pollJob
+			.mockResolvedValueOnce( running( [
+				{ wp_post_id: 1, status: 'completed' },
+				{ wp_post_id: 2, status: 'failed', errorCode: 'GENERATION_ERROR' },
+				{ wp_post_id: 3, status: 'pending' },
+			] ) )
+			.mockResolvedValueOnce( completed( [
+				{ wp_post_id: 1, status: 'completed' },
+				{ wp_post_id: 2, status: 'failed', errorCode: 'GENERATION_ERROR' },
+				{ wp_post_id: 3, status: 'completed' },
+			] ) );
+
+		const promise = pollUntilComplete( 'job-mixed-continue' );
+		await jest.advanceTimersByTimeAsync( 2000 );
+		await expect( promise ).resolves.toMatchObject( { status: 'completed' } );
+		expect( pollJob ).toHaveBeenCalledTimes( 2 );
 	} );
 } );

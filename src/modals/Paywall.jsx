@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { __ } from '@wordpress/i18n';
 import { Icon, Button } from '../components';
 import { Modal } from './Modal';
+import { SameEmailNote } from '../components/SameEmailNote';
+import { isLimitHitTrigger, limitHitHeadline, limitHitBody, limitHitReset, allowanceHasCreditsLeft, SEE_PLANS_LABEL } from '../limitHit';
 import { fetchPlans, getInitialData } from '../api';
 import { getUsdPlan, getUsdPriceId } from '../billingPlansCatalog';
 import {
@@ -38,6 +41,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     const [plansLoading, setPlansLoading] = useState( false );
     const [checkoutBusy, setCheckoutBusy] = useState( null ); // 'pro' | 'starter' | 'credits' | null
     const [showMore, setShowMore] = useState( false );
+    const plansRef = useRef( null );
 
     // Pull live Stripe-backed pricing so the modal can never drift.
     useEffect( () => {
@@ -102,10 +106,11 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     // Free allowance comes from the live entitlement (currently 25), never hard-coded.
     const freeLimit    = Number.isFinite( entitlement?.token_limit ) ? entitlement.token_limit : QUOTA_DEFAULTS.monthly_limit;
 
-    // Feature gates: Continuous Optimisation is Pro-only; Autopilot screen is paid (Starter/Pro).
-    const continuousOptGate = trigger === 'continuous-optimisation';
-    const autopilotGate     = trigger === 'autopilot';
-    const featureGate       = continuousOptGate || autopilotGate;
+    // Feature gate: Autopilot (incl. auto-generate on publish) is on every paid
+    // plan (Starter/Growth/Agency). A legacy 'continuous-optimisation' trigger
+    // shows the same Autopilot copy.
+    const autopilotGate = trigger === 'autopilot' || trigger === 'continuous-optimisation';
+    const featureGate   = autopilotGate;
 
     // Quota-triggered paywall: distinguish "out of credits" from "not enough for
     // this action" (e.g. 1 remaining when each page costs 2 for title + meta).
@@ -129,17 +134,21 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
 
     const checkout = ( planId ) => {
         if ( checkoutBusy ) return;
-        if ( ! connected ) {
-            onConnect?.();
-            return;
-        }
         const plan = ( plans || [] ).find( p => p.id === planId || ( planId === 'pro' && p.id === 'growth' ) );
         const usdPriceId = isUsClient ? ( billingCfg.usdPriceIds?.[ planId === 'growth' ? 'pro' : planId ] || getUsdPriceId( planId ) ) : null;
-        const checkoutArgs = usdPriceId
-            ? { plan: planId, priceId: usdPriceId }
-            : ( plan?.priceId
-                ? { plan: planId, priceId: plan.priceId }
-                : { plan: planId } );
+        const checkoutArgs = {
+            ...( usdPriceId
+                ? { plan: planId, priceId: usdPriceId }
+                : ( plan?.priceId
+                    ? { plan: planId, priceId: plan.priceId }
+                    : { plan: planId } ) ),
+            surface: trigger,
+        };
+        if ( ! connected ) {
+            // Hand the chosen plan to Create account so checkout carries on with it.
+            onConnect?.( checkoutArgs );
+            return;
+        }
         setCheckoutBusy( planId );
         // Clear the busy flag if the opener stays on this screen (failure toast /
         // portal). Success navigates away via Stripe so unmount covers it.
@@ -154,7 +163,25 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     const onStarter = () => checkout( 'starter' );
     const onCredits = () => checkout( 'credits' );
 
+    // Allowance used up (monthly or daily): limit-hit copy, with the page count
+    // from the local scan. A 1-credit shortfall keeps its own message.
+    // Limit copy only for a limit trigger whose allowance is really used up.
+    // A voluntary 'upgrade' trigger, or a limit trigger while credits remain,
+    // keeps the normal upgrade copy and the checkout button.
+    const limitHit = ! featureGate
+        && isLimitHitTrigger( trigger )
+        && ! showInsufficient
+        && ! allowanceHasCreditsLeft( entitlement, trigger );
+    const limitBody  = limitHit ? limitHitBody( stats?.needs_attention, trigger ) : '';
+    const limitReset = limitHit ? limitHitReset( trigger ) : '';
+    const seePlans = () => {
+        if ( plansRef.current && typeof plansRef.current.scrollIntoView === 'function' ) {
+            plansRef.current.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+        }
+    };
+
     const showScanGaps = ! featureGate
+        && ! limitHit
         && ( missingTitles !== null || missingMeta !== null )
         && ( ( missingTitles || 0 ) > 0 || ( missingMeta || 0 ) > 0 );
     // Total detected issues drives the dynamic, problem-framed primary CTA.
@@ -164,26 +191,18 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
     const R = 16; // card / surface radius
 
     // ROI framing — users buy time saved, not generations.
-    const why = continuousOptGate
+    const why = autopilotGate
         ? [
-            'Continuously optimise newly published pages',
-            'Generate SEO titles and descriptions automatically',
-            'Save hours of manual editing',
-            'Priority processing on Growth',
+            'Choose a tone. Your site name is used as the brand.',
+            'Auto-generate titles and meta on publish',
+            'Hands-off SEO for every new post',
+            'Included on Starter, Growth and Agency',
         ]
-        : autopilotGate
-            ? [
-                'Configure tone, length, and custom instructions',
-                'Auto-generate titles and meta on publish',
-                'Hands-off SEO for every new page',
-                'Available on Starter and Growth',
-            ]
-            : [
-                'Generate SEO titles and descriptions in seconds',
-                'Save hours of manual editing',
-                'Improve search visibility',
-                'Use credits with manual, bulk, or Continuous Optimisation',
-            ];
+        : [
+            'Generate SEO titles and descriptions',
+            'Improve search visibility',
+            'Use credits manually, in bulk, or with Autopilot',
+        ];
     // Risk reducers kept beside the purchase button.
     const trust = [
         'Secure Stripe checkout',
@@ -202,27 +221,29 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                 {/* ── Section 1: Headline → Issue Summary → SEO Impact → CTA (above the fold) ── */}
                 <div className="beepti-pw__section" style={{ padding: '36px 40px 4px' }}>
                     <h2 style={{ fontSize: 25, fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.15, margin: '0 0 8px', maxWidth: 560 }}>
-                        {continuousOptGate
-                            ? 'Continuous Optimisation needs Growth'
-                            : autopilotGate
-                                ? 'Autopilot / hands-off SEO needs a paid subscription'
+                        {autopilotGate
+                                ? 'Autopilot is included from Starter'
+                                : limitHit
+                                    ? limitHitHeadline( trigger )
                                 : showInsufficient
                                     ? 'Not enough credits for this page'
                                     : showScanGaps
                                         ? 'We found SEO issues on your site'
                                         : 'Add OpptiAI service credits'}
                     </h2>
+                    { ( ! limitHit || limitBody || limitReset ) && (
                     <p style={{ fontSize: 14.5, color: 'var(--text-2)', lineHeight: 1.5, margin: '0 0 16px', maxWidth: 580 }}>
-                        {continuousOptGate
-                            ? <>A paid Growth subscription unlocks automatic optimisation for newly published pages. Upgrade to Growth to enable Continuous Optimisation.</>
+                        {limitHit
+                            ? <>{limitBody}{ limitBody && limitReset ? ' ' : '' }{limitReset}</>
                             : autopilotGate
-                                ? <>Hands-off page SEO — tone, length, custom instructions, and auto-generate on publish — requires a Starter or Growth subscription.</>
+                                ? <>Hands-off page SEO, where you choose a tone and get automatic titles and meta on new posts, is included with every paid plan, from Starter up.</>
                                 : showInsufficient
                                     ? insufficientCreditsMessage( remainingCredits, pageCost )
                                     : showScanGaps
-                                        ? <>Some of your content is missing SEO metadata. OpptiAI service credits can be used for manual, bulk, or Continuous Optimisation requests.</>
+                                        ? <>Some of your content is missing SEO metadata. OpptiAI service credits can be used for manual, bulk, or Autopilot requests.</>
                                         : <>Choose the external-service credit allowance that fits your expected AI generation volume. Local scanning and editing remain available on every plan.</> }
                     </p>
+                    ) }
 
                     {showScanGaps && (
                         <div style={{ borderRadius: R, border: '1px solid var(--warn-border)', background: 'var(--warn-soft)', padding: '14px 16px', marginBottom: 14 }}>
@@ -254,11 +275,13 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     )}
 
                     {/* ── Primary action — problem-framed dynamic CTA, kept above the fold ── */}
-                    <Button variant="pro" size="lg" full icon={needsSignIn ? 'user' : 'zap'} onClick={onPro} disabled={(!proAvailable && !needsSignIn) || !!checkoutBusy || plansLoading} style={{ paddingTop: 15, paddingBottom: 15, fontSize: 16 }}>
-                        {!proAvailable && !needsSignIn
+                    <Button variant="pro" size="lg" full icon={limitHit && ! needsSignIn ? 'arrow-right' : ( needsSignIn ? 'user' : 'zap' )} onClick={limitHit && ! needsSignIn ? seePlans : onPro} disabled={limitHit && ! needsSignIn ? false : ( (!proAvailable && !needsSignIn) || !!checkoutBusy || plansLoading )} style={{ paddingTop: 15, paddingBottom: 15, fontSize: 16 }}>
+                        {limitHit && ! needsSignIn
+                            ? SEE_PLANS_LABEL
+                            : !proAvailable && !needsSignIn
                             ? 'Growth temporarily unavailable'
                             : needsSignIn
-                                ? 'Sign in to upgrade'
+                                ? __( 'Create account to upgrade', 'opptiai-titles' )
                                 : checkoutBusy === 'pro'
                                     ? 'Opening Stripe Checkout…'
                                     : plansLoading
@@ -267,11 +290,12 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     </Button>
                     <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-3)', margin: '8px 0 0', lineHeight: 1.5 }}>
                         {!proAvailable && !needsSignIn
-                            ? 'This plan is being updated. Please try again shortly or contact support.'
+                            ? 'This plan is being updated. Please try again later or contact support.'
                             : needsSignIn
-                                ? 'Create a free account or sign in, then choose Starter or Growth at checkout.'
+                                ? __( 'Create an account or sign in, then carry on to checkout with the plan you chose.', 'opptiai-titles' )
                                 : 'Adds remote AI generation credits. All local plugin features remain available on every service plan.' }
                     </p>
+                    <SameEmailNote style={{ textAlign: 'center' }}/>
 
                     {/* Checkout confidence signals — right beside the button */}
                     <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '6px 16px', margin: '12px 0 0', fontSize: 11.5, color: 'var(--text-3)' }}>
@@ -283,7 +307,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     </div>
                 </div>
 
-                {/* ── Section 2: Benefits + time-saving comparison ── */}
+                {/* ── Section 2: Benefits ── */}
                 <div className="beepti-pw__section" style={{ padding: '20px 40px 4px' }}>
                     <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-3)', margin: '0 0 10px' }}>Why upgrade?</div>
                     <div className="beepti-pw__why" style={{ marginBottom: 14 }}>
@@ -293,22 +317,10 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                             </span>
                         ) )}
                     </div>
-
-                    {/* Manual vs OpptiAI — the time-saving punchline */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0, borderRadius: R, overflow: 'hidden', border: '1px solid var(--border)' }}>
-                        <div style={{ padding: '12px 16px', background: 'var(--surface-2)', borderRight: '1px solid var(--border)' }}>
-                            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 4 }}>Manual optimisation</div>
-                            <div style={{ fontSize: 14, color: 'var(--text-2)', fontWeight: 600 }}>100 pages &amp; posts = 2–4 hours</div>
-                        </div>
-                        <div style={{ padding: '12px 16px', background: 'var(--ok-soft)' }}>
-                            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--ok-ink)', marginBottom: 4 }}>OpptiAI</div>
-                            <div style={{ fontSize: 14, color: 'var(--ok-ink)', fontWeight: 700 }}>100 pages &amp; posts = under 2 minutes</div>
-                        </div>
-                    </div>
                 </div>
 
                 {/* ── Section 3: Pricing (Pro dominant) ── */}
-                <div className="beepti-pw__section" style={{ padding: '22px 40px 4px' }}>
+                <div ref={plansRef} className="beepti-pw__section" style={{ padding: '22px 40px 4px' }}>
                     <div className="beepti-pw__plans">
                         {/* Free — current plan, intentionally quietest (trial tier) */}
                         <div className="beepti-pw__plan beepti-pw__plan--free" style={{ border: '1px solid var(--hairline)', background: 'var(--bg-sunken)', opacity: 0.85 }}>
@@ -334,7 +346,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                             <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 8, marginTop: 4 }}>Starter</div>
                             <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: '-0.02em' }}>{starterPrice}<span style={{ fontSize: 12.5, color: 'var(--text-3)', fontWeight: 400 }}> /mo</span></div>
                             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                {[ `${ fmtCount( starterQuota ) } SEO generations every month`, 'Use credits manually or in bulk', 'Great for bloggers and small business sites' ].map( ( f, i ) => (
+                                {[ `${ fmtCount( starterQuota ) } SEO generations every month`, 'Use credits manually or in bulk', 'Autopilot: automatic titles on new posts', 'Great for bloggers and small business sites' ].map( ( f, i ) => (
                                     <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.4 }}>
                                         <Icon name="check" size={12} strokeWidth={2.4} style={{ color: 'var(--text-3)', flexShrink: 0, marginTop: 2 }}/> {f}
                                     </div>
@@ -359,7 +371,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                                 For only {monthlyExtra} more than Starter
                             </div>
                             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                                {[ `${ capacityMult }× more SEO generations (${ fmtCount( proQuota ) }/mo)`, 'Continuous Optimisation for new pages', 'Priority processing', 'Shared across all OpptiAI plugins' ].map( ( f, i ) => (
+                                {[ `${ capacityMult }× more SEO generations (${ fmtCount( proQuota ) }/mo)`, 'Autopilot for new posts', 'Priority processing', 'Shared across all OpptiAI plugins' ].map( ( f, i ) => (
                                     <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, color: 'var(--text)', fontWeight: i === 0 ? 600 : 500, lineHeight: 1.4 }}>
                                         <Icon name="check" size={13} strokeWidth={2.6} style={{ color: 'var(--primary-ink)', flexShrink: 0, marginTop: 1 }}/> {f}
                                     </div>
@@ -395,7 +407,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     {starterPlan && (
                         <Button variant="secondary" size="md" full onClick={onStarter} disabled={(!starterAvailable && !needsSignIn) || !!checkoutBusy || plansLoading} style={{ background: 'var(--surface)', color: 'var(--text-2)', border: '1px solid var(--border-strong)', fontSize: 13.5 }}>
                             {needsSignIn
-                                ? 'Sign in to view Starter'
+                                ? __( 'Create account to view Starter', 'opptiai-titles' )
                                 : checkoutBusy === 'starter'
                                     ? 'Opening Stripe Checkout…'
                                     : starterAvailable ? `Or start with Starter · ${starterPrice}/month` : 'Starter temporarily unavailable'}
@@ -420,13 +432,6 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                     )}
                 </div>
 
-                {/* ── Section 5: Social proof ── */}
-                <div className="beepti-pw__section" style={{ padding: '18px 40px 32px', marginTop: 16, borderTop: '1px solid var(--hairline)', textAlign: 'center' }}>
-                    <div aria-hidden="true" style={{ fontSize: 14, letterSpacing: 2, color: '#F59E0B', marginBottom: 6 }}>★★★★★</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-3)', lineHeight: 1.5, maxWidth: 460, margin: '0 auto' }}>
-                        Trusted by WordPress site owners, bloggers and WooCommerce stores to automate SEO optimisation.
-                    </div>
-                </div>
             </div>
         </Modal>
     );

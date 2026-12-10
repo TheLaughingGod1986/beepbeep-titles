@@ -3,6 +3,126 @@
  * the App and the generation drawer so both react consistently.
  */
 
+import { __ } from '@wordpress/i18n';
+
+/** Toast title for a provider / 5xx outage. */
+export const PROVIDER_UNAVAILABLE_TITLE = __( "Couldn't generate right now", 'opptiai-titles' );
+
+/** Marketing copy for a provider / 5xx outage when the line is shown alone. */
+export const PROVIDER_UNAVAILABLE_MESSAGE = __( "Couldn't generate right now. Please try again later.", 'opptiai-titles' );
+
+/** Body when the title is already visible, so the line does not repeat. */
+export const PROVIDER_UNAVAILABLE_RETRY = __( 'Please try again later.', 'opptiai-titles' );
+
+/**
+ * True when the failure is the AI provider or an upstream 5xx, not the
+ * site's own plan (402 / QUOTA_EXCEEDED stays a paywall).
+ *
+ * Accepts an ApiError or a job item ({ code, errorCode, status }).
+ *
+ * @param {{code?:string, errorCode?:string, status?:number}|null|undefined} err
+ * @returns {boolean}
+ */
+export function isProviderFailure( err ) {
+    if ( ! err ) {
+        return false;
+    }
+    const status = Number( err.status || 0 );
+    if ( status >= 500 && status <= 599 ) {
+        return true;
+    }
+    const raw = err.code || err.errorCode || '';
+    const code = String( raw ).toUpperCase().replace( /-/g, '_' );
+    if ( code.indexOf( 'UPSTREAM_' ) === 0 ) {
+        return true;
+    }
+    return [
+        'PROVIDER_RATE_LIMITED',
+        'SERVICE_UNAVAILABLE',
+        'SERVER_ERROR',
+        'INTERNAL_ERROR',
+    ].includes( code );
+}
+
+/** True for the site's own HTTP 429 (RATE_LIMIT_EXCEEDED), not a provider 503. */
+export function isRateLimitError( err ) {
+    if ( ! err ) {
+        return false;
+    }
+    const code = String( err.code || err.errorCode || '' ).toUpperCase().replace( /-/g, '_' );
+    if ( code === 'RATE_LIMIT_EXCEEDED' ) {
+        return true;
+    }
+    // A poll item's `status` is 'failed', so only a numeric HTTP status counts.
+    return Number( err.httpStatus ?? 0 ) === 429 || ( typeof err.status === 'number' && err.status === 429 );
+}
+
+/**
+ * Drawer / notice sentence for a failed generation. Never returns a raw
+ * error code. Provider and 5xx failures use the marketing copy.
+ *
+ * @param {{code?:string, errorCode?:string, status?:number, error?:string, message?:string}|null|undefined} err
+ * @returns {string}
+ */
+export function userFacingGenerationMessage( err ) {
+    if ( isProviderFailure( err ) ) {
+        return PROVIDER_UNAVAILABLE_MESSAGE;
+    }
+    if ( isRateLimitError( err ) ) {
+        // Plugin copy only: the backend 429 text promises a wait time.
+        return RATE_LIMIT_MESSAGE;
+    }
+    const text = String( err?.error || err?.message || '' ).trim();
+    if ( ! text || looksLikeErrorCode( text ) ) {
+        return __( "Couldn't generate. Please try again later.", 'opptiai-titles' );
+    }
+    return text;
+}
+
+/**
+ * Drawer-row sentence. When the headline already shows
+ * PROVIDER_UNAVAILABLE_TITLE, return only the retry clause so the
+ * title is not repeated. Standalone uses (mixed-batch rows, Autopilot,
+ * REST) still go through userFacingGenerationMessage.
+ *
+ * @param {{code?:string, errorCode?:string, status?:number, error?:string, message?:string}|null|undefined} err
+ * @param {{ titleVisible?: boolean }} [opts]
+ * @returns {string}
+ */
+export function userFacingGenerationRowMessage( err, { titleVisible } = {} ) {
+    if ( titleVisible && isProviderFailure( err ) ) {
+        return PROVIDER_UNAVAILABLE_RETRY;
+    }
+    return userFacingGenerationMessage( err );
+}
+
+/** True when a string is a bare machine code rather than a sentence. */
+export function looksLikeErrorCode( text ) {
+    return /^[A-Z][A-Z0-9_]{2,}$/.test( String( text ).trim() );
+}
+
+/** Rate limit (HTTP 429) for generation and checkout. States no wait time. */
+export const RATE_LIMIT_TITLE = __( 'Too many requests', 'opptiai-titles' );
+export const RATE_LIMIT_MESSAGE = __( 'Too many requests right now. Please try again later.', 'opptiai-titles' );
+
+export function rateLimitToast() {
+    return {
+        message: RATE_LIMIT_TITLE,
+        sub: RATE_LIMIT_MESSAGE,
+        icon: 'info',
+        tone: 'warn',
+    };
+}
+
+function providerUnavailableToast() {
+    return {
+        message: PROVIDER_UNAVAILABLE_TITLE,
+        sub: PROVIDER_UNAVAILABLE_RETRY,
+        icon: 'alert',
+        tone: 'warn',
+    };
+}
+
 /** Returns the Paywall trigger for a quota error, or null if not a paywall. */
 export function paywallTrigger( err ) {
     switch ( err?.code ) {
@@ -10,6 +130,37 @@ export function paywallTrigger( err ) {
         case 'QUOTA_EXCEEDED':       return 'monthly-limit';
         default:                     return null;
     }
+}
+
+/**
+ * Guest first result refused (no guest allowance, or it is used up): the
+ * next step is Create account / Sign in, not a paywall or an error toast.
+ */
+export function needsAccount( err ) {
+    return err?.code === 'GUEST_SIGNUP_REQUIRED' || isGuestTrialExhausted( err );
+}
+
+/** This site's guest allowance is used up (backend 402 TRIAL_EXHAUSTED). */
+export function isGuestTrialExhausted( err ) {
+    return err?.code === 'GUEST_TRIAL_EXHAUSTED';
+}
+
+/** Toast shown when a guest first result needs an account. */
+export function guestNeedsAccountToast( err ) {
+    if ( isGuestTrialExhausted( err ) ) {
+        return {
+            message: __( "You've used this site's tries", 'opptiai-titles' ),
+            sub: __( 'Create an account to carry on, or sign in if you already have one.', 'opptiai-titles' ),
+            icon: 'info',
+            tone: 'warn',
+        };
+    }
+    return {
+        message: __( 'Create an account to optimise this page', 'opptiai-titles' ),
+        sub: __( 'Or sign in if you already have one. We will bring you back to this page.', 'opptiai-titles' ),
+        icon: 'info',
+        tone: 'warn',
+    };
 }
 
 export function isPaywall( err ) {
@@ -74,7 +225,7 @@ export function checkoutErrorToast( err ) {
         return { message: 'You appear to be offline', sub: 'Reconnect and try again.', icon: 'alert', tone: 'warn' };
     }
     if ( err?.code === 'RATE_LIMIT_EXCEEDED' || err?.code === 'CHECKOUT_RATE_LIMIT_EXCEEDED' ) {
-        return { message: 'Slow down a moment', sub: 'Too many checkout attempts — wait a minute and try again.', icon: 'info', tone: 'warn' };
+        return rateLimitToast();
     }
     if ( err?.code === 'SITE_LIMIT_EXCEEDED' || err?.code === 'ACTIVE_SUBSCRIPTION_EXISTS' ) {
         return {
@@ -104,7 +255,14 @@ export function errorToast( err ) {
         case 'INVALID_LICENSE':
             return { message: 'License key needed', sub: 'Add your OpptiAI license in Settings.', icon: 'alert', tone: 'warn' };
         case 'RATE_LIMIT_EXCEEDED':
-            return { message: 'Slow down a moment', sub: 'Too many requests — pausing briefly before retrying.', icon: 'info', tone: 'warn' };
+            return rateLimitToast();
+        case 'GUEST_DUPLICATE_REQUEST':
+            return {
+                message: __( "That didn't go through", 'opptiai-titles' ),
+                sub: __( 'Please try again.', 'opptiai-titles' ),
+                icon: 'alert',
+                tone: 'warn',
+            };
         case 'OFFLINE':
             return { message: 'You appear to be offline', sub: 'Reconnect and try again.', icon: 'alert', tone: 'warn' };
         case 'rest_post_invalid_id':
@@ -122,6 +280,9 @@ export function errorToast( err ) {
                 tone: 'warn',
             };
         default:
+            if ( isProviderFailure( err ) ) {
+                return providerUnavailableToast();
+            }
             return { message: 'Couldn\'t reach the generator', sub: 'Please try again in a moment.', icon: 'alert', tone: 'warn' };
     }
 }

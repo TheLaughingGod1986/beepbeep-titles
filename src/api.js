@@ -1,4 +1,6 @@
 import { QUOTA_DEFAULTS } from './quota';
+import { restUrl } from './restUrl';
+import { pricingSurface } from './pricing';
 
 /**
  * OpptiAI Titles — WordPress REST client.
@@ -31,7 +33,7 @@ export class ApiError extends Error {
 async function request( method, path, body = null ) {
     let res;
     try {
-        res = await fetch( BASE + path, {
+        res = await fetch( restUrl( BASE, path ), {
             method,
             headers: {
                 'Content-Type': 'application/json',
@@ -197,11 +199,22 @@ export async function fetchPlans() {
 }
 
 /** Start a Stripe Checkout. `plan` is 'starter' | 'pro' | 'agency' | 'credits'. Resolves to { url }. */
-export async function createCheckout( { plan, priceId } = {} ) {
+export async function createCheckout( { plan, priceId, surface } = {} ) {
     const body = {};
     if ( plan ) body.plan = plan;
     if ( priceId ) body.price_id = priceId;
+    // Fixed label for where the upgrade was clicked. The server tags plugin
+    // and utm_* from it (includes/Pricing.php); nothing personal is sent.
+    body.surface = pricingSurface( surface );
     return request( 'POST', '/billing/checkout', body );
+}
+
+/**
+ * Email the open checkout link to the account's own email on file.
+ * Only the Checkout Session id is sent; the backend chooses the recipient.
+ */
+export async function emailCheckoutLink( sessionId ) {
+    return request( 'POST', '/billing/checkout/email-link', { session_id: sessionId } );
 }
 
 /** Open the Stripe billing portal for managing an existing plan. Resolves to { url }. */
@@ -276,9 +289,26 @@ export async function submitSupport( { name, email, message } = {} ) {
     return request( 'POST', '/support/contact', { name, email, message } );
 }
 
+// ── Review prompt ───────────────────────────────────────────────────
+/** Store the user's answer (review | dismiss) so the prompt never shows again. Local only. */
+export async function recordReviewPrompt( choice ) {
+    return request( 'POST', '/review-prompt', { choice } );
+}
+
+// ── More from Oppti panel ───────────────────────────────────────────
+/** Hide the panel for this user for good. Local only. */
+export async function dismissMoreFromOppti() {
+    return request( 'POST', '/more-from-oppti/dismiss', {} );
+}
+
 // ── Settings ────────────────────────────────────────────────────────
 export async function fetchSettings() {
     return request( 'GET', '/settings' );
+}
+
+/** First-run usage-stats card answer (admin only). */
+export async function saveConsent( optIn ) {
+    return request( 'POST', '/consent', { opt_in: optIn === true, source: 'guest_card' } );
 }
 
 export async function saveSettings( settings ) {
@@ -320,8 +350,14 @@ export function getInitialData() {
         siteUrl:    data.siteUrl    ?? ( typeof window !== 'undefined' ? window.location?.origin : '' ),
         altTextCompanion: data.altTextCompanion ?? { state: 'missing', label: 'Install ALT Text', icon: 'upload', url: '' },
         internalLinkingCompanion: data.internalLinkingCompanion ?? { state: 'missing', label: 'Install Internal Linking', icon: 'upload', url: '' },
+        // WordPress.org review ask: eligible after the first applied title/meta; done once answered.
+        reviewPrompt: data.reviewPrompt ?? { eligible: false, done: true, url: '' },
+        // More from Oppti: eligible after the first applied title/meta; dismissed for good; rows from PHP.
+        moreFromOppti: data.moreFromOppti ?? { eligible: false, dismissed: true, items: [] },
         // US paywall (visitor country=US from PHP CDN headers): USD amounts + Stripe price IDs.
         billing:   data.billing ?? { isUs: false, usdPriceIds: {}, usdAmounts: {} },
+        // Usage-stats config from PHP (opt-in state, first-run consent card).
+        telemetry: data.telemetry ?? {},
         // Seeded from PHP so Home/Audit first paint has real coverage numbers.
         stats:     normalizeStats( data.stats ),
         // Quota is fetched on mount; this is just a neutral placeholder so the

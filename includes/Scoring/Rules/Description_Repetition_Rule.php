@@ -33,7 +33,7 @@ final class Description_Repetition_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_REVIEW,
             15,
-            __( 'A word in this description repeats several times, which reads as keyword stuffing rather than a natural summary.', 'beepbeep-titles' )
+            __( 'A word in this description repeats several times, which reads as keyword stuffing rather than a natural summary.', 'opptiai-titles' )
         );
     }
 }

@@ -38,7 +38,7 @@ final class Duplicate_Description_Rule implements Rule_Interface {
                     'This meta description is also used on %d other page. A description unique to this page is more useful to searchers comparing results.',
                     'This meta description is also used on %d other pages. A description unique to this page is more useful to searchers comparing results.',
                     $context->description_duplicate_count,
-                    'beepbeep-titles'
+                    'opptiai-titles'
                 ),
                 $context->description_duplicate_count
             ),

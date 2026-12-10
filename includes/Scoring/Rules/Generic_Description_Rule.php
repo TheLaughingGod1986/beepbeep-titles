@@ -33,7 +33,7 @@ final class Generic_Description_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_WARNING,
             15,
-            __( 'This description does not clearly explain what the page offers. A clearer description may improve relevance and click-through appeal.', 'beepbeep-titles' )
+            __( 'This description does not clearly explain what the page offers. A clearer description may improve relevance and click-through appeal.', 'opptiai-titles' )
         );
     }
 }

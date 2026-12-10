@@ -15,6 +15,8 @@
 
 namespace BeepBeep_Titles\Api;
 
+use BeepBeep_Titles\Pricing;
+
 defined( 'ABSPATH' ) || exit;
 
 class Client {
@@ -27,6 +29,13 @@ class Client {
     private const OPT_DISCONNECTED  = 'beepti_license_disconnected';
     private const OPT_SITE_ID       = 'beepti_site_id';
     private const ENC_PREFIX        = 'enc:';
+
+    /** X-Request-Source values (stored as usage_logs.request_source). */
+    public const SOURCE_DEFAULT   = 'beepbeep_titles';
+    public const SOURCE_AUTOPILOT = 'beepbeep_titles_autopilot';
+
+    /** Request source for the request in flight; reset after each request. */
+    private string $request_source = self::SOURCE_DEFAULT;
 
     /**
      * License options written by sibling OpptiAI plugins on this site.
@@ -51,17 +60,72 @@ class Client {
      * @param array      $page     { url, section, h1, current_title, current_meta, content_excerpt }
      * @param array      $options  { brand_name, tone, title_max_chars, meta_max_chars }
      * @param array|null $previous { title, meta } — only on Regenerate.
+     * @param string     $source   X-Request-Source value; SOURCE_AUTOPILOT for
+     *                             publish-time Autopilot, default otherwise.
      * @return array|\WP_Error Backend body on success.
      */
-    public function generate( array $page, array $options, ?array $previous = null ): array|\WP_Error {
+    public function generate( array $page, array $options, ?array $previous = null, string $source = self::SOURCE_DEFAULT ) {
         $body = [
-            'page'    => $page,
-            'options' => $options,
+            'plugin_id' => BEEPTI_PLUGIN_ID,
+            'page'      => $page,
+            'options'   => $options,
         ];
         if ( $previous !== null ) {
             $body['previous'] = $previous;
         }
-        return $this->request( 'POST', '/api/titles/generate', $body, 90 );
+        return $this->request( 'POST', '/api/titles/generate', $body, 90, $source );
+    }
+
+    /**
+     * Guest first result: one page, no account yet. Sends only the anonymous
+     * trial identity (X-Trial-Mode + X-Trial-Site-Hash, as Alt Text's guest
+     * trial does) and never the licence, site key, install hash or
+     * fingerprint, so a backend with no guest allowance for Titles answers
+     * "sign up required" and cannot fall back to any stored account.
+     *
+     * @param array      $page     Page envelope (same shape as generate()).
+     * @param array      $options  Generation options.
+     * @param array|null $previous Previous { title, meta } on Regenerate.
+     * @return array|\WP_Error Backend body on success.
+     */
+    public function generate_guest( array $page, array $options, $previous = null ) {
+        $trial_hash = $this->site_hash();
+        $body = [
+            'plugin_id'       => BEEPTI_PLUGIN_ID,
+            'page'            => $page,
+            'options'         => $options,
+            'trial_mode'      => true,
+            'trial_site_hash' => $trial_hash,
+            'trial_site_url'  => get_site_url(),
+        ];
+        if ( is_array( $previous ) ) {
+            $body['previous'] = $previous;
+        }
+        return $this->do_request( 'POST', '/api/titles/generate', $body, 90, true, self::guest_headers( $this->headers(), $trial_hash, get_site_url() ) );
+    }
+
+    /**
+     * Headers for a guest request: account and site-key headers removed,
+     * trial headers added.
+     *
+     * @param array  $headers    Full header set from headers().
+     * @param string $trial_hash Site hash used for the per-site guest allowance.
+     * @param string $site_url   Site URL (get_site_url()). The backend keys the
+     *                           guest allowance on this, the same URL that
+     *                           registration sends, so both resolve to one site.
+     *                           Left as the caller's X-Site-URL when empty.
+     * @return array
+     */
+    public static function guest_headers( array $headers, string $trial_hash, string $site_url = '' ): array {
+        foreach ( [ 'X-License-Key', 'X-Site-Hash', 'X-Site-Key', 'X-Install-Hash', 'X-Site-Fingerprint', 'Authorization', 'X-API-Key' ] as $name ) {
+            unset( $headers[ $name ] );
+        }
+        $headers['X-Trial-Mode']      = 'true';
+        $headers['X-Trial-Site-Hash'] = $trial_hash;
+        if ( $site_url !== '' ) {
+            $headers['X-Site-URL'] = $site_url;
+        }
+        return $headers;
     }
 
     /**
@@ -72,11 +136,12 @@ class Client {
      * @param array $context Optional { scope }.
      * @return array|\WP_Error Job envelope { jobId, pollUrl, total, status }.
      */
-    public function submit_job( array $pages, array $options, array $context = [] ): array|\WP_Error {
+    public function submit_job( array $pages, array $options, array $context = [] ) {
         $body = [
-            'pages'    => array_values( $pages ),
-            'options'  => $options,
-            'priority' => 'normal',
+            'plugin_id' => BEEPTI_PLUGIN_ID,
+            'pages'     => array_values( $pages ),
+            'options'   => $options,
+            'priority'  => 'normal',
         ];
         if ( ! empty( $context ) ) {
             $body['context'] = $context;
@@ -90,10 +155,10 @@ class Client {
      * @param string $job_id Job identifier.
      * @return array|\WP_Error Job payload with per-item status.
      */
-    public function poll_job( string $job_id ): array|\WP_Error {
+    public function poll_job( string $job_id ) {
         $job_id = trim( $job_id );
         if ( $job_id === '' ) {
-            return new \WP_Error( 'beepti_invalid_job', __( 'Invalid job id.', 'beepbeep-titles' ), [ 'status' => 400 ] );
+            return new \WP_Error( 'beepti_invalid_job', __( 'Invalid job id.', 'opptiai-titles' ), [ 'status' => 400 ] );
         }
         return $this->request( 'GET', '/api/titles/jobs/' . rawurlencode( $job_id ), null, 60 );
     }
@@ -103,7 +168,7 @@ class Client {
      *
      * @return array|\WP_Error entitlement_state body.
      */
-    public function quota(): array|\WP_Error {
+    public function quota() {
         return $this->request( 'GET', '/api/titles/quota', null, 30 );
     }
 
@@ -114,17 +179,17 @@ class Client {
     // ----------------------------------------------------------------
 
     /** Available plans + Stripe price ids ({ starter, pro, agency, credits }). */
-    public function billing_plans(): array|\WP_Error {
+    public function billing_plans() {
         return $this->request( 'GET', '/billing/plans', null, 30 );
     }
 
     /** Current billing/subscription info for this account. */
-    public function billing_info(): array|\WP_Error {
+    public function billing_info() {
         return $this->request( 'GET', '/billing/info', null, 30 );
     }
 
     /** Backend "can checkout work right now?" probe (booleans only). */
-    public function billing_health(): array|\WP_Error {
+    public function billing_health() {
         return $this->request( 'GET', '/billing/health', null, 15 );
     }
 
@@ -155,26 +220,45 @@ class Client {
         return is_string( $email ) ? $email : '';
     }
 
-    /** Create a Stripe Checkout session; returns { url } to redirect to. */
-    public function create_checkout( string $price_id, string $success_url, string $cancel_url, string $plan = '' ): array|\WP_Error {
-        return $this->request( 'POST', '/billing/checkout', [
+    /**
+     * Create a Stripe Checkout session; returns { url } to redirect to.
+     *
+     * @param string $surface Where the upgrade button was clicked (fixed label).
+     *                        Tagged through Pricing::params(), the one place that
+     *                        sets plugin and utm_* for pricing.
+     */
+    public function create_checkout( string $price_id, string $success_url, string $cancel_url, string $plan = '', string $surface = Pricing::DEFAULT_SURFACE ) {
+        return $this->request( 'POST', '/billing/checkout', Pricing::params( $surface ) + [
+            'plugin_id'   => BEEPTI_PLUGIN_ID,
             'priceId'     => $price_id,
             'successUrl'  => $success_url,
             'cancelUrl'   => $cancel_url,
             'target_plan' => $plan,
             'source_page' => 'beepbeep_titles_admin',
-        ], 45, false );
+            'admin_country'        => \BeepBeep_Titles\AdminCountry::country(),
+            'admin_country_source' => \BeepBeep_Titles\AdminCountry::resolve()['source'],
+        ], 45 );
+    }
+
+    /**
+     * Email the account's own open checkout link. The backend always sends to
+     * the email on file; no recipient is ever passed from here.
+     */
+    public function email_checkout_link( string $session_id ) {
+        return $this->request( 'POST', '/billing/checkout/email-link', [
+            'session_id' => $session_id,
+        ], 30 );
     }
 
     /** Create a Stripe billing-portal session for managing an existing plan. */
-    public function billing_portal( string $return_url ): array|\WP_Error {
+    public function billing_portal( string $return_url ) {
         return $this->request( 'POST', '/billing/portal', [
             'returnUrl' => $return_url,
-        ], 45, false );
+        ], 45 );
     }
 
     /** Send a support/contact request through the OpptiAI backend mailer. */
-    public function support_contact( array $payload ): array|\WP_Error {
+    public function support_contact( array $payload ) {
         return $this->do_request( 'POST', '/api/contact', $payload, 30 );
     }
 
@@ -262,7 +346,7 @@ class Client {
     /**
      * @return array|\WP_Error Backend user payload on success (license stored).
      */
-    public function login( string $email, string $password ): array|\WP_Error {
+    public function login( string $email, string $password ) {
         $result = $this->do_request( 'POST', '/auth/login', [
             'email'        => $email,
             'password'     => $password,
@@ -284,7 +368,7 @@ class Client {
     }
 
     /** Allowed values for the optional "How did you find us?" answer. */
-    public const SIGNUP_SOURCE_VALUES = [ 'wporg_search', 'google', 'ai_assistant', 'oppti_site', 'friend_colleague', 'social', 'other' ];
+    public const SIGNUP_SOURCE_VALUES = [ 'wporg', 'search', 'x', 'facebook_group', 'friend', 'other' ];
 
     /**
      * Sanitize the optional sign-up source fields. Blank or unknown values
@@ -315,8 +399,11 @@ class Client {
      *
      * @return array|\WP_Error Backend user payload on success (license stored).
      */
-    public function register( string $email, string $password, array $signup = [] ): array|\WP_Error {
+    public function register( string $email, string $password, array $signup = [] ) {
         $signup = self::sanitize_signup_source( $signup['signup_source'] ?? '', $signup['signup_source_other'] ?? '' );
+        // Website Auditor deep-link attribution (account data, not telemetry:
+        // sent regardless of usage-stats consent, never to PostHog).
+        $signup += \BeepBeep_Titles\AuditorAttribution::signup_fields();
         $result = $this->do_request( 'POST', '/auth/register', $signup + [
             'email'             => $email,
             'password'          => $password,
@@ -440,7 +527,9 @@ class Client {
             'X-WP-Version'       => (string) $wp_version,
             'X-PHP-Version'      => PHP_VERSION,
             'X-Plugin-Channel'   => BEEPTI_PLUGIN_CHANNEL,
-            'X-Request-Source'   => 'beepbeep_titles',
+            'X-Request-Source'   => $this->request_source,
+            // Billing currency follows the WP admin, not the hosting server's IP.
+            'X-Admin-Country'    => \BeepBeep_Titles\AdminCountry::country(),
         ];
     }
 
@@ -450,26 +539,31 @@ class Client {
      * @return array|\WP_Error Decoded body on 2xx; WP_Error otherwise with
      *                         error_data { status, code, entitlement_state, body }.
      */
-    private function request( string $method, string $path, ?array $body, int $timeout ): array|\WP_Error {
+    private function request( string $method, string $path, ?array $body, int $timeout, string $source = self::SOURCE_DEFAULT ) {
         if ( ! $this->has_license() ) {
             return new \WP_Error(
                 'beepti_no_license',
-                __( 'No OpptiAI license key is configured.', 'beepbeep-titles' ),
+                __( 'No OpptiAI license key is configured.', 'opptiai-titles' ),
                 [ 'status' => 401, 'code' => 'INVALID_LICENSE' ]
             );
         }
-        return $this->do_request( $method, $path, $body, $timeout );
+        $this->request_source = $source;
+        try {
+            return $this->do_request( $method, $path, $body, $timeout );
+        } finally {
+            $this->request_source = self::SOURCE_DEFAULT;
+        }
     }
 
     /** Same plumbing as request() but without the license guard (auth routes). */
-    private function do_request( string $method, string $path, ?array $body, int $timeout, bool $include_context_headers = true ): array|\WP_Error {
+    private function do_request( string $method, string $path, ?array $body, int $timeout, bool $include_context_headers = true, ?array $headers = null ) {
         $url  = BEEPTI_API_BASE . '/' . ltrim( $path, '/' );
         $args = [
             'method'    => $method,
-            'headers'   => $include_context_headers ? $this->headers() : [
+            'headers'   => null !== $headers ? $headers : ( $include_context_headers ? $this->headers() : [
                 'Content-Type' => 'application/json',
                 'Accept'       => 'application/json',
-            ],
+            ] ),
             'timeout'   => $timeout,
             'sslverify' => true,
         ];
@@ -477,7 +571,7 @@ class Client {
         if ( $body !== null && in_array( $method, [ 'POST', 'PUT', 'PATCH' ], true ) ) {
             $json = wp_json_encode( $body );
             if ( $json === false ) {
-                return new \WP_Error( 'beepti_encode_error', __( 'Failed to encode request.', 'beepbeep-titles' ), [ 'status' => 500 ] );
+                return new \WP_Error( 'beepti_encode_error', __( 'Failed to encode request.', 'opptiai-titles' ), [ 'status' => 500 ] );
             }
             $args['body'] = $json;
         }
@@ -517,15 +611,20 @@ class Client {
             ?? ( is_string( $data['error'] ?? null ) ? $data['error'] : '' );
         $code = strtoupper( (string) $code );
 
-        return match ( $code ) {
-            'USER_EXISTS', 'SITE_HAS_LICENSE' => 409,
-            'INVALID_CREDENTIALS', 'INVALID_LICENSE', 'NO_PASSWORD' => 401,
-            'ACCOUNT_INACTIVE', 'DEVELOPMENT_SITE_NOT_ALLOWED' => 403,
-            'QUOTA_EXCEEDED' => 402,
-            'SERVICE_UNAVAILABLE' => 503,
-            'SERVER_ERROR', 'REGISTRATION_FAILED' => 500,
-            default => 400,
-        };
+        $map = [
+            'USER_EXISTS'                  => 409,
+            'SITE_HAS_LICENSE'             => 409,
+            'INVALID_CREDENTIALS'          => 401,
+            'INVALID_LICENSE'              => 401,
+            'NO_PASSWORD'                  => 401,
+            'ACCOUNT_INACTIVE'             => 403,
+            'DEVELOPMENT_SITE_NOT_ALLOWED' => 403,
+            'QUOTA_EXCEEDED'               => 402,
+            'SERVICE_UNAVAILABLE'          => 503,
+            'SERVER_ERROR'                 => 500,
+            'REGISTRATION_FAILED'          => 500,
+        ];
+        return isset( $map[ $code ] ) ? $map[ $code ] : 400;
     }
 
     /**
@@ -565,7 +664,7 @@ class Client {
         if ( $message === '' ) {
             $message = sprintf(
                 /* translators: %d: HTTP status code */
-                __( 'The OpptiAI service returned an error (HTTP %d).', 'beepbeep-titles' ),
+                __( 'The OpptiAI service returned an error (HTTP %d).', 'opptiai-titles' ),
                 $status
             );
         }
@@ -582,7 +681,7 @@ class Client {
         return new \WP_Error( 'beepti_api_error', $message, $error_data );
     }
 
-    private function store_account_license_from_auth_result( array $result, string $email, string $action ): array|\WP_Error {
+    private function store_account_license_from_auth_result( array $result, string $email, string $action ) {
         // Backend wraps the payload as { success, data: { token, user } } but
         // older deployments return { token, user } at the top level.
         $user = $result['data']['user'] ?? $result['user'] ?? null;
@@ -594,8 +693,8 @@ class Client {
             return new \WP_Error(
                 'beepti_no_account_license',
                 $action === 'register'
-                    ? __( 'Account created, but no license key was returned. Visit your OpptiAI dashboard to claim one.', 'beepbeep-titles' )
-                    : __( 'Signed in, but no license key is attached to this account yet. Visit your OpptiAI dashboard to claim one.', 'beepbeep-titles' ),
+                    ? __( 'Account created, but no license key was returned. Visit your OpptiAI dashboard to claim one.', 'opptiai-titles' )
+                    : __( 'Signed in, but no license key is attached to this account yet. Visit your OpptiAI dashboard to claim one.', 'opptiai-titles' ),
                 [ 'status' => 422, 'code' => 'NO_ACCOUNT_LICENSE' ]
             );
         }
@@ -611,14 +710,15 @@ class Client {
     }
 
     private function code_for_status( int $status ): string {
-        return match ( $status ) {
-            400     => 'INVALID_REQUEST',
-            401     => 'INVALID_LICENSE',
-            402     => 'QUOTA_EXCEEDED',
-            429     => 'RATE_LIMIT_EXCEEDED',
-            502     => 'UPSTREAM_GENERATION_ERROR',
-            default => 'API_ERROR',
-        };
+        $map = [
+            400 => 'INVALID_REQUEST',
+            401 => 'INVALID_LICENSE',
+            402 => 'QUOTA_EXCEEDED',
+            429 => 'RATE_LIMIT_EXCEEDED',
+            502 => 'UPSTREAM_GENERATION_ERROR',
+            503 => 'SERVICE_UNAVAILABLE',
+        ];
+        return isset( $map[ $status ] ) ? $map[ $status ] : 'API_ERROR';
     }
 
     // ----------------------------------------------------------------

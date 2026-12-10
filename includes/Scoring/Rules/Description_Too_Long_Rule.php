@@ -35,7 +35,7 @@ final class Description_Too_Long_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_WARNING,
             20,
-            __( 'This description may be truncated in some search results. Consider leading with the most important information.', 'beepbeep-titles' )
+            __( 'This description may be truncated in some search results. Consider leading with the most important information.', 'opptiai-titles' )
         );
     }
 }

@@ -8,10 +8,12 @@
  */
 
 import { pollJob, ApiError } from './api';
+import { isProviderFailure } from './errors';
 
 const DEFAULT_INTERVAL = 1700;
 const RATE_LIMIT_BACKOFF = 5000;
 const MAX_TRANSIENT_RETRIES = 3;
+const MAX_PROVIDER_RETRIES = 1;
 
 function delay( ms, signal ) {
     return new Promise( ( resolve, reject ) => {
@@ -54,8 +56,17 @@ export async function pollUntilComplete( jobId, { onItem, onProgress, signal, in
                 await delay( RATE_LIMIT_BACKOFF, signal );
                 continue;
             }
-            // Transient network / upstream blips: retry a few times before giving up.
-            const transient = err instanceof ApiError && [ 'NETWORK_ERROR', 'OFFLINE', 'UPSTREAM_GENERATION_ERROR' ].includes( err.code );
+            // Provider 503 / UPSTREAM_* : at most one automatic retry, then stop.
+            if ( err instanceof ApiError && isProviderFailure( err ) ) {
+                if ( transientRetries < MAX_PROVIDER_RETRIES ) {
+                    transientRetries++;
+                    await delay( intervalMs, signal );
+                    continue;
+                }
+                throw err;
+            }
+            // Transient network blips: retry a few times before giving up.
+            const transient = err instanceof ApiError && [ 'NETWORK_ERROR', 'OFFLINE' ].includes( err.code );
             if ( transient && transientRetries < MAX_TRANSIENT_RETRIES ) {
                 transientRetries++;
                 await delay( intervalMs, signal );
@@ -78,6 +89,37 @@ export async function pollUntilComplete( jobId, { onItem, onProgress, signal, in
 
         if ( job.status === 'completed' || job.status === 'failed' ) {
             return job;
+        }
+
+        // Provider outage: stop polling after the first failed item so the
+        // drawer can close the batch. The plugin cannot cancel an already
+        // accepted backend job (no cancel endpoint; this change is plugin-only).
+        const providerFailed = items.find(
+            ( item ) => ( item.status === 'failed' ) && isProviderFailure( item )
+        );
+        if ( providerFailed ) {
+            const stoppedItems = items.map( ( item ) => {
+                const status = item.status || 'pending';
+                if ( status === 'completed' || status === 'failed' ) {
+                    return item;
+                }
+                return {
+                    ...item,
+                    status: 'failed',
+                    errorCode: providerFailed.errorCode || providerFailed.code || 'SERVICE_UNAVAILABLE',
+                };
+            } );
+            stoppedItems.forEach( ( item, idx ) => {
+                const key    = item.wp_post_id ?? item.id ?? idx;
+                const status = item.status || 'pending';
+                if ( ( status === 'completed' || status === 'failed' ) && seen.get( key ) !== status ) {
+                    seen.set( key, status );
+                    onItem?.( item, idx );
+                }
+            } );
+            const stopped = { ...job, status: 'failed', items: stoppedItems };
+            onProgress?.( stopped );
+            return stopped;
         }
 
         await delay( intervalMs, signal );

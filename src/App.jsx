@@ -537,6 +537,7 @@ export default function App() {
         const remaining = err?.credits_remaining ?? base.credits_remaining ?? quota?.credits_remaining;
         return {
             ...base,
+            reset_date: base.reset_date ?? fallback?.reset_date ?? null,
             ...( remaining != null ? { credits_remaining: remaining } : {} ),
             credits_per_page: base.credits_per_page ?? quota?.credits_per_page ?? costPerPage,
             ...( err?.required_credits != null ? { required_credits: err.required_credits } : {} ),
@@ -863,7 +864,7 @@ export default function App() {
                     autoOptimise={autoOptimise}
                     onAutoToggle={handleAutoToggle}
                     onGenerate={openGen}
-                    onUpgrade={() => setPaywall( { open: true, trigger: 'default', entitlement: null } )}
+                    onUpgrade={() => openCreditsPaywall( UPGRADE_TRIGGER )}
                     onView={selectTab}
                     altTextCompanion={initial.altTextCompanion}
                     internalLinkingCompanion={initial.internalLinkingCompanion}

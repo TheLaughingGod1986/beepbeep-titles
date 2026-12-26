@@ -46,9 +46,9 @@ function primaryButton( host ) {
 const app = fs.readFileSync( 'src/App.jsx', 'utf8' );
 
 describe( 'voluntary upgrade entry points send trigger upgrade', () => {
-	test( 'header pill, Settings and Library onUpgrade pass UPGRADE_TRIGGER', () => {
+	test( 'dashboard, header pill, Settings and Library onUpgrade pass UPGRADE_TRIGGER', () => {
 		const voluntary = app.match( /onUpgrade=\{\( ?\) => openCreditsPaywall\( (\w+) \)\}/g ) || [];
-		expect( voluntary ).toHaveLength( 3 );
+		expect( voluntary ).toHaveLength( 4 );
 		for ( const line of voluntary ) {
 			expect( line ).toContain( 'UPGRADE_TRIGGER' );
 		}
@@ -96,7 +96,7 @@ describe( 'paywall copy by trigger and allowance', () => {
 		const { host, text } = await renderPaywall( { trigger: 'monthly-limit', entitlement: MONTHLY_USED_UP } );
 		expect( text() ).toContain( "You've used this month's generations" );
 		expect( text() ).toContain( '12 pages on this site still need better titles. A paid plan covers the rest.' );
-		expect( text() ).toContain( 'Your allowance resets at the start of next month.' );
+		expect( text() ).toContain( 'Your credits renew monthly. You can still scan and edit manually.' );
 		expect( primaryButton( host ).textContent ).toContain( 'See plans' );
 	} );
 
@@ -104,7 +104,7 @@ describe( 'paywall copy by trigger and allowance', () => {
 		const { host, text } = await renderPaywall( { trigger: 'daily-limit', entitlement: DAILY_USED_UP } );
 		expect( text() ).toContain( "You've reached today's limit" );
 		expect( text() ).toContain( '12 pages on this site still need better titles. A paid plan covers the rest.' );
-		expect( text() ).not.toContain( 'resets at the start of next month' );
+		expect( text() ).not.toContain( 'renew monthly' );
 		expect( primaryButton( host ).textContent ).toContain( 'See plans' );
 	} );
 
@@ -132,4 +132,18 @@ describe( 'Marketing copy', () => {
 		expect( audit ).not.toContain( '12–18%' );
 		expect( audit ).not.toContain( 'Typical uplift' );
 	} );
+} );
+
+test.each( [ 0, 1 ] )( 'monthly block with %i credits offers a local reminder without checkout', async ( left ) => {
+    const entitlement = { ...MONTHLY_USED_UP, credits_remaining: left, credits_per_page: 2, reset_date: '2098-12-31T22:00:00-02:00' };
+    const { host, text, onCheckout } = await renderPaywall( { trigger: 'monthly-limit', entitlement } );
+    expect( text() ).toContain( '00:00 UTC' );
+    expect( host.querySelector( 'a[download]' ).getAttribute( 'href' ) ).toMatch( /^data:text\/calendar/ );
+    expect( onCheckout ).not.toHaveBeenCalled();
+} );
+
+test.each( [ 'daily-limit', 'upgrade' ] )( 'no monthly reminder on %s', async ( trigger ) => {
+    const entitlement = { ...DAILY_USED_UP, reset_date: '2099-01-01T00:00:00Z' };
+    const { host } = await renderPaywall( { trigger, entitlement } );
+    expect( host.querySelector( 'a[download]' ) ).toBeNull();
 } );

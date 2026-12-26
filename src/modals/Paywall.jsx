@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { __ } from '@wordpress/i18n';
 import { Icon, Button } from '../components';
 import { Modal } from './Modal';
+import { CreditReset } from '../components/CreditReset';
 import { SameEmailNote } from '../components/SameEmailNote';
 import { isLimitHitTrigger, limitHitHeadline, limitHitBody, limitHitReset, allowanceHasCreditsLeft, SEE_PLANS_LABEL } from '../limitHit';
 import { fetchPlans, getInitialData } from '../api';
@@ -173,7 +174,7 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
         && ! showInsufficient
         && ! allowanceHasCreditsLeft( entitlement, trigger );
     const limitBody  = limitHit ? limitHitBody( stats?.needs_attention, trigger ) : '';
-    const limitReset = limitHit ? limitHitReset( trigger ) : '';
+    const monthlyBlock = connected && trigger !== 'daily-limit' && ( limitHit || showInsufficient );
     const seePlans = () => {
         if ( plansRef.current && typeof plansRef.current.scrollIntoView === 'function' ) {
             plansRef.current.scrollIntoView( { behavior: 'smooth', block: 'start' } );
@@ -231,10 +232,10 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                                         ? 'We found SEO issues on your site'
                                         : 'Add OpptiAI service credits'}
                     </h2>
-                    { ( ! limitHit || limitBody || limitReset ) && (
+                    { ( ! limitHit || limitBody ) && (
                     <p style={{ fontSize: 14.5, color: 'var(--text-2)', lineHeight: 1.5, margin: '0 0 16px', maxWidth: 580 }}>
                         {limitHit
-                            ? <>{limitBody}{ limitBody && limitReset ? ' ' : '' }{limitReset}</>
+                            ? limitBody
                             : autopilotGate
                                 ? <>Hands-off page SEO, where you choose a tone and get automatic titles and meta on new posts, is included with every paid plan, from Starter up.</>
                                 : showInsufficient
@@ -244,6 +245,8 @@ export const Paywall = ({ open, onClose, trigger = 'default', entitlement, stats
                                         : <>Choose the external-service credit allowance that fits your expected AI generation volume. Local scanning and editing remain available on every plan.</> }
                     </p>
                     ) }
+
+                    {monthlyBlock && <CreditReset quota={entitlement} fallback={limitHitReset( trigger )}/>}
 
                     {showScanGaps && (
                         <div style={{ borderRadius: R, border: '1px solid var(--warn-border)', background: 'var(--warn-soft)', padding: '14px 16px', marginBottom: 14 }}>

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Icon, Card, Pill, Button, Progress, Ring, PageAvatar } from '../components';
 import { QUOTA_DEFAULTS, CREDITS_PER_PAGE, isInsufficientCredits, insufficientCreditsMessage, creditsPerPage, canSeeAltTextCrossSell, altTextCrossSell, internalLinkingBannerCompanion } from '../quota';
+import { CreditReset } from '../components/CreditReset';
+import { limitHitReset } from '../limitHit';
 import { ReviewPromptCard, shouldShowReviewPrompt } from '../reviewPrompt';
 import { MoreFromOpptiCard, shouldShowMoreFromOppti, moreFromOpptiIds } from '../moreFromOppti';
 import { PageShell } from '../ui';
@@ -160,6 +162,14 @@ export const Dashboard = ({
                 onFullScan={onFullScan}
                 onOptimiseCritical={onOptimiseCritical}
             />
+
+            {quotaReady && quota?.connected && ! quota.is_trial && quota.plan !== 'trial' && (
+                <CreditReset
+                    quota={quota}
+                    fallback={monthlyRemaining < pageCost ? limitHitReset( 'monthly-limit' ) : ''}
+                    onUpgrade={monthlyRemaining < pageCost && quota.plan === 'free' ? onUpgrade : undefined}
+                />
+            )}
 
             <SummaryCardsRow ready={healthReady} scanned={scanned} health={health} priorities={priorities || []} aeo={aeo}/>
 

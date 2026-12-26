@@ -23,7 +23,7 @@ describe( 'limit-hit copy', () => {
 	} );
 
 	test( 'reset line is monthly only, button says See plans', () => {
-		expect( lh.limitHitReset( 'monthly-limit' ) ).toBe( 'Your allowance resets at the start of next month.' );
+		expect( lh.limitHitReset( 'monthly-limit' ) ).toBe( 'Your credits renew monthly. You can still scan and edit manually.' );
 		expect( lh.limitHitReset( 'daily-limit' ) ).toBe( '' );
 		expect( lh.SEE_PLANS_LABEL ).toBe( 'See plans' );
 		expect( lh.isLimitHitTrigger( 'monthly-limit' ) && lh.isLimitHitTrigger( 'daily-limit' ) ).toBe( true );

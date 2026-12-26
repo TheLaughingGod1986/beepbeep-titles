@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Icon, Card, Pill, Button, Progress, Ring, PageAvatar } from '../components';
 import { QUOTA_DEFAULTS, CREDITS_PER_PAGE, isInsufficientCredits, insufficientCreditsMessage, creditsPerPage, canSeeAltTextCrossSell, altTextCrossSell, internalLinkingBannerCompanion } from '../quota';
-import { CreditReset } from '../components/CreditReset';
+import { CreditReset, ReminderForm } from '../components/CreditReset';
 import { limitHitReset } from '../limitHit';
 import { ReviewPromptCard, shouldShowReviewPrompt } from '../reviewPrompt';
 import { MoreFromOpptiCard, shouldShowMoreFromOppti, moreFromOpptiIds } from '../moreFromOppti';
@@ -171,6 +171,7 @@ export const Dashboard = ({
                 />
             )}
 
+            <ReminderForm quota={quotaReady && quota?.connected ? quota : null}/>
             <SummaryCardsRow ready={healthReady} scanned={scanned} health={health} priorities={priorities || []} aeo={aeo}/>
 
             <PriorityActionCentre

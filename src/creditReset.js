@@ -28,6 +28,7 @@ export function creditReset( quota, now = Date.now() ) {
         'DESCRIPTION:Check OpptiAI credits', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
     ].join( '\r\n' );
     return {
+        timestamp: Math.floor( reset / 1000 ),
         label: date + ' ' + iso.slice( 11, 16 ) + ' UTC',
         href: 'data:text/calendar;charset=utf-8,' + encodeURIComponent( event ),
     };

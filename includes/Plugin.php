@@ -25,6 +25,7 @@ defined( 'ABSPATH' ) || exit;
 class Plugin {
 
     public function init(): void {
+        Credit_Reminder::init();
         ( new Admin( $this ) )->init();
         ( new RestApi( $this ) )->init();
 
@@ -173,6 +174,7 @@ class Plugin {
     }
 
     public static function deactivate(): void {
+        Credit_Reminder::deactivate();
         Telemetry::on_deactivate();
         delete_transient( 'beepti_scan_lock' );
         delete_transient( 'beepti_stats' );

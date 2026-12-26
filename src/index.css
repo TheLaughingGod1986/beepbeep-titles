@@ -514,10 +514,6 @@
 	animation: beepti-fade-down   0.22s ease-out 1 both;
 }
 
-.signedout-in {
-	animation: beepti-slide-up    0.34s cubic-bezier(0.2, 0.8, 0.2, 1) 1 both;
-}
-
 .gen-row-in {
 	animation: beepti-gen-row     0.32s cubic-bezier(0.2, 0.8, 0.2, 1) 1 both;
 }

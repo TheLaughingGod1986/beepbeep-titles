@@ -38,7 +38,7 @@ final class Duplicate_Title_Rule implements Rule_Interface {
                     'This SEO title is also used on %d other page. Unique titles help users and search engines tell your pages apart.',
                     'This SEO title is also used on %d other pages. Unique titles help users and search engines tell your pages apart.',
                     $context->title_duplicate_count,
-                    'beepbeep-titles'
+                    'opptiai-titles'
                 ),
                 $context->title_duplicate_count
             ),

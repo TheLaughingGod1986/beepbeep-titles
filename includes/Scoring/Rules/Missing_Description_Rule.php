@@ -32,7 +32,7 @@ final class Missing_Description_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_CRITICAL,
             100,
-            __( 'This page does not currently have a meta description. Search engines will pick their own snippet from the page content, which is often less compelling than a written one.', 'beepbeep-titles' )
+            __( 'This page does not currently have a meta description. Search engines will pick their own snippet from the page content, which is often less compelling than a written one.', 'opptiai-titles' )
         );
     }
 }

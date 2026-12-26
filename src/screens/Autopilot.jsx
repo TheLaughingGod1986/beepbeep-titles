@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon, Card, Pill, Button, Divider, Toggle, SerpPreview } from '../components';
-import { PageShell, Row, Stack } from '../ui';
+import { PageShell, Row } from '../ui';
 import { saveSettings } from '../api';
 
 // Sample copy is deliberately longer than the largest length tier (65 chars
@@ -10,9 +10,9 @@ import { saveSettings } from '../api';
 // like it does nothing in the preview below.
 const PRESETS = [
     { id: 'direct',        label: 'Direct',        desc: 'Plain, factual phrasing. Best for utility pages, docs, support.',                     sampleTitle: 'Cappuccino, Latte & Macchiato Brewing Techniques and Tutorials | My Site',                                  sampleMeta: 'Learn cappuccino, latte, and macchiato brewing techniques with our free step-by-step tutorials, high-resolution photos, and short videos for any home espresso machine or milk frother setup.' },
-    { id: 'benefit',       label: 'Benefit-led',   desc: 'Leads with the outcome. Higher click-through on commercial pages.',                    sampleTitle: 'Make Cafe-Quality Cappuccino, Latte and Macchiato At Home in Minutes',                           sampleMeta: 'Stop paying $6 a cup for coffee. Our barista-tested method gets you silky microfoam and perfectly balanced espresso shots every single morning, using gear you probably already own at home.' },
-    { id: 'authoritative', label: 'Authoritative', desc: 'Credibility signals. Good for guides, cornerstone content, longform.',                sampleTitle: 'The Complete Guide to Cappuccino, Latte and Macchiato Art (2026 Edition)',                            sampleMeta: 'From milk temperature to free pours — this is the definitive cappuccino and latte art guide trusted by thousands of home baristas, written and fact-checked by expert coffee trainers.' },
-    { id: 'conversational',label: 'Conversational',desc: 'Friendly and human. Lowers click-friction on blog content.',                          sampleTitle: 'Cappuccino, Latte and Macchiato, But Actually Good — Right At Home',                                     sampleMeta: 'We\'ve spent years dialing in coffee for our own kitchen, and honestly made every mistake along the way. Here\'s everything we\'d tell a friend about getting started, no gatekeeping.' },
+    { id: 'benefit',       label: 'Benefit-led',   desc: 'Leads with the outcome. Built for commercial and product pages.',                    sampleTitle: 'Make Cafe-Quality Cappuccino, Latte and Macchiato At Home, Step by Step',                           sampleMeta: 'Skip the coffee shop queue. Our barista-tested method gets you silky microfoam and perfectly balanced espresso shots every time, using gear you probably already own at home.' },
+    { id: 'authoritative', label: 'Authoritative', desc: 'Credibility signals. Good for guides, cornerstone content, longform.',                sampleTitle: 'The Complete Guide to Cappuccino, Latte and Macchiato Art (2026 Edition)',                            sampleMeta: 'From milk temperature to free pours, this is the cappuccino and latte art guide for home baristas, written and fact-checked by expert coffee trainers.' },
+    { id: 'conversational',label: 'Conversational',desc: 'Friendly and human. Lowers click-friction on blog content.',                          sampleTitle: 'Cappuccino, Latte and Macchiato, But Actually Good, Right At Home',                                     sampleMeta: 'We\'ve spent years dialing in coffee for our own kitchen, and honestly made every mistake along the way. Here\'s everything we\'d tell a friend about getting started, no gatekeeping.' },
 ];
 
 const TITLE_LENGTHS = [
@@ -25,6 +25,9 @@ const META_LENGTHS = [
     { id: 'standard', label: 'Standard', range: '140–160 chars' },
     { id: 'detailed', label: 'Detailed', range: '160–170 chars' },
 ];
+
+// Autopilot ignores title length; say so next to the control.
+export const TITLE_LENGTH_HELP = 'Used for manual and bulk generation. Autopilot uses its own length.';
 
 const TITLE_MAX = { compact: 50, standard: 60, rich: 65 };
 const META_MAX  = { brief: 130, standard: 160, detailed: 170 };
@@ -90,7 +93,7 @@ export const AutopilotScreen = ({ settings, autoOptimise, onAutoToggle, onToast,
 
                     <AutopilotHero on={autoOptimise} onToggle={() => onAutoToggle( !autoOptimise )}/>
 
-                    <SectionTitle eyebrow="Generation" title="How OpptiAI Titles writes" subtitle="These preferences apply to every page — manual and automated."/>
+                    <SectionTitle eyebrow="Generation" title="How OpptiAI Titles writes" subtitle="Tone and brand name apply to Autopilot and manual generation. Title and meta length apply to manual and bulk generation."/>
 
                     <>
                         <Card padding={0} style={{ marginBottom: 12 }}>
@@ -101,9 +104,11 @@ export const AutopilotScreen = ({ settings, autoOptimise, onAutoToggle, onToast,
                                 </div>
                             </div>
                             <Divider/>
-                            <LengthRow label="Title length"            options={TITLE_LENGTHS} value={titleLen}  onChange={setTitleLen}/>
+                            {/* Title length drives manual + bulk generation (GenerateController).
+                                Autopilot does not apply it (Plugin::autopilot_options sends brand + tone). */}
+                            <LengthRow label="Title length" help={TITLE_LENGTH_HELP} options={TITLE_LENGTHS} value={titleLen} onChange={setTitleLen}/>
                             <Divider/>
-                            <LengthRow label="Meta description length" options={META_LENGTHS}  value={metaLen}   onChange={setMetaLen}/>
+                            <LengthRow label="Meta description length" help={TITLE_LENGTH_HELP} options={META_LENGTHS}  value={metaLen}   onChange={setMetaLen}/>
                             <Divider/>
                             <div style={{ padding: '16px 20px' }}>
                                 <Row align="baseline" justify="between">
@@ -136,7 +141,7 @@ export const AutopilotScreen = ({ settings, autoOptimise, onAutoToggle, onToast,
                     <div
                         role="button"
                         tabIndex={0}
-                        aria-label="Autopilot requires a Starter or Growth subscription. Activate to upgrade."
+                        aria-label="Autopilot is included with Starter, Growth and Agency. Activate to upgrade."
                         onClick={openUpgrade}
                         onKeyDown={ ( e ) => {
                             if ( e.key === 'Enter' || e.key === ' ' ) {
@@ -171,28 +176,14 @@ const AutopilotHero = ({ on, onToggle }) => {
                         {on ? <Pill tone="ok"><span className="pulse-dot" style={{ width: 6, height: 6 }}/> Running</Pill> : <Pill tone="neutral">Paused</Pill>}
                     </Row>
                     <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.45 }}>
-                        {on ? 'OpptiAI Titles will write a title & meta description for every page the moment it goes live.' : 'Turn this on so you never have to think about title & meta again.'}
+                        {on ? 'OpptiAI Titles will write a title & meta description for every page when it goes live.' : 'Turn this on so you never have to think about title & meta again.'}
                     </div>
                 </div>
                 <Toggle on={on} onChange={onToggle}/>
             </Row>
-            {on && (
-                <Row className="fade-in" gap={24} style={{ borderTop: '1px solid var(--hairline)', padding: '10px 20px', background: 'var(--surface-2)', fontSize: 12 }}>
-                    <HeroStat label="Optimised, last 24h" value="—"/>
-                    <HeroStat label="Avg generation time" value="~2s"/>
-                    <HeroStat label="Last run" value="Just now"/>
-                </Row>
-            )}
         </Card>
     );
 };
-
-const HeroStat = ({ label, value }) => (
-    <Stack gap={2}>
-        <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 500 }}>{label}</span>
-        <span className="mono tnum" style={{ fontSize: 13, color: 'var(--text)', fontWeight: 600 }}>{value}</span>
-    </Stack>
-);
 
 const SectionTitle = ({ eyebrow, title, subtitle, pill }) => (
     <div style={{ margin: '20px 0 10px' }}>
@@ -209,9 +200,10 @@ const Label = ({ children }) => (
     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{children}</div>
 );
 
-const LengthRow = ({ label, options, value, onChange }) => (
+const LengthRow = ({ label, help, options, value, onChange }) => (
     <div style={{ padding: '16px 20px' }}>
         <Label>{label}</Label>
+        {help && <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2, lineHeight: 1.45 }}>{help}</div>}
         <Row gap={3} align="stretch" style={{ marginTop: 8, background: 'var(--bg-sunken)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 3 }}>
             {options.map( l => {
                 const isOn = value === l.id;
@@ -265,7 +257,7 @@ const SERPPreviewCard = ({ preset, title, meta, instructions }) => (
             {instructions && (
                 <Row align="start" gap={6} style={{ marginTop: 10, fontSize: 12, color: 'var(--text-3)', lineHeight: 1.45 }}>
                     <Icon name="info" size={12} style={{ marginTop: 2, flexShrink: 0 }}/>
-                    <span>Your instructions will be applied: <em style={{ color: 'var(--text-2)' }}>"{instructions}"</em></span>
+                    <span>Instructions are saved for a future update. <em style={{ color: 'var(--text-2)' }}>"{instructions}"</em></span>
                 </Row>
             )}
         </div>

@@ -97,3 +97,25 @@ foreach ( $required as $option ) {
 
 echo "OK: uninstall.php lists all required options\n";
 PHP
+
+php tests/php/telemetry-consent-test.php
+php tests/php/telemetry-optin-toggle-test.php
+php tests/php/telemetry-browser-strip-test.php
+php tests/php/review-prompt-test.php
+php tests/php/admin-country-test.php
+php tests/php/support-inbox-test.php
+php tests/php/telemetry-anonymous-test.php
+php tests/php/request-source-test.php
+php tests/php/autopilot-fill-test.php
+php tests/php/more-from-oppti-test.php
+
+php tests/php/post-presenter-identity-test.php
+
+# 1.0.32
+php tests/php/guest-first-result-test.php
+php tests/php/php74-floor-test.php
+php tests/php/consent-card-test.php
+php tests/php/telemetry-payload-content-test.php
+php tests/php/generation-persistence-test.php
+php tests/php/provider-failure-state-test.php
+php tests/php/pricing-params-test.php

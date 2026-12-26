@@ -35,7 +35,7 @@ final class Title_Too_Short_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_WARNING,
             25,
-            __( 'This title is quite short and may not give search users enough context about the page before they click.', 'beepbeep-titles' )
+            __( 'This title is quite short and may not give search users enough context about the page before they click.', 'opptiai-titles' )
         );
     }
 }

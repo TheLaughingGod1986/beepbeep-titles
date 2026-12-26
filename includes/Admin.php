@@ -8,7 +8,12 @@ defined( 'ABSPATH' ) || exit;
 
 class Admin {
 
-    public function __construct( private readonly Plugin $plugin ) {}
+    /** @var Plugin */
+    private $plugin;
+
+    public function __construct( Plugin $plugin ) {
+        $this->plugin = $plugin;
+    }
 
     public function init(): void {
         add_action( 'admin_menu',             [ $this, 'register_menus' ] );
@@ -21,8 +26,8 @@ class Admin {
 
     public function register_menus(): void {
         add_menu_page(
-            __( 'OpptiAI Titles', 'beepbeep-titles' ),
-            __( 'OpptiAI Titles', 'beepbeep-titles' ),
+            __( 'OpptiAI Titles', 'opptiai-titles' ),
+            __( 'OpptiAI Titles', 'opptiai-titles' ),
             'edit_posts',
             BEEPTI_SLUG,
             [ $this, 'render_page' ],
@@ -70,7 +75,7 @@ class Admin {
         );
 
         if ( function_exists( 'wp_set_script_translations' ) ) {
-            wp_set_script_translations( 'beepti-admin', 'beepbeep-titles' );
+            wp_set_script_translations( 'beepti-admin', 'opptiai-titles' );
         }
 
         // Localize initial state so the React app can hydrate immediately.
@@ -82,6 +87,7 @@ class Admin {
         $settings = get_option( 'beepti_settings', [] );
         $settings = is_array( $settings ) ? $settings : [];
         $settings = SettingsSanitizer::normalize_settings( $settings );
+        $settings['usage_stats_opt_in'] = 'yes' === get_option( Telemetry::CONSENT_OPTION, '' );
         $client = new Client();
         // If another OpptiAI plugin on this site already stores a license
         // (same key works across all of them), connect with it automatically.
@@ -117,6 +123,8 @@ class Admin {
             'lastScan'   => (string) get_option( 'beepti_last_scan', '' ),
             'altTextCompanion' => $alt_text_companion,
             'internalLinkingCompanion' => $internal_linking_companion,
+            'reviewPrompt' => ReviewPrompt::client_config(),
+            'moreFromOppti' => MoreFromOppti::client_config( $client->has_license() ),
             'telemetry'  => Telemetry::client_config(),
             // US Titles paywall: visitor country === US (same CDN header list as AltText) → USD.
             // Missing/unknown (XX/T1/ZZ/empty) → GBP. Not WordPress locale / browser lang.
@@ -174,35 +182,11 @@ class Admin {
      * Does not call a geo API.
      */
     private function get_request_country(): string {
-        // Keep in lockstep with AltText (same keys, same order).
-        $header_keys = [
-            'HTTP_CF_IPCOUNTRY',              // Cloudflare
-            'CF-IPCountry',
-            'HTTP_CLOUDFRONT_VIEWER_COUNTRY', // CloudFront
-            'HTTP_X_COUNTRY_CODE',
-            'HTTP_X_APPENGINE_COUNTRY',       // App Engine
-            'HTTP_X_VERCEL_IP_COUNTRY',       // Vercel
-        ];
-
-        foreach ( $header_keys as $key ) {
-            if ( empty( $_SERVER[ $key ] ) ) {
-                continue;
-            }
-            $raw  = wp_unslash( (string) $_SERVER[ $key ] );
-            $code = strtoupper( preg_replace( '/[^A-Za-z]/', '', $raw ) );
-            if ( strlen( $code ) !== 2 ) {
-                continue;
-            }
-            // CDN placeholders for unknown / Tor / other — treat as missing.
-            if ( in_array( $code, [ 'XX', 'T1', 'ZZ' ], true ) ) {
-                continue;
-            }
-            return $code;
-        }
-
-        return '';
+        // CDN header on the admin's request, then site timezone, then admin
+        // locale region (see includes/AdminCountry.php). The same value is sent
+        // to the backend as X-Admin-Country so price IDs and currency agree.
+        return AdminCountry::country();
     }
-
 
     /**
      * Both companion detections below delegate to OptiAI Core's
@@ -217,9 +201,9 @@ class Admin {
             'OpptiAI Alt Text'
         );
         $labels = [
-            'active'    => __( 'Open ALT Text', 'beepbeep-titles' ),
-            'installed' => __( 'Activate ALT Text', 'beepbeep-titles' ),
-            'missing'   => __( 'Install ALT Text', 'beepbeep-titles' ),
+            'active'    => __( 'Open ALT Text', 'opptiai-titles' ),
+            'installed' => __( 'Activate ALT Text', 'opptiai-titles' ),
+            'missing'   => __( 'Install ALT Text', 'opptiai-titles' ),
         ];
         $companion['label'] = $labels[ $companion['state'] ] ?? $companion['label'];
         return $companion;
@@ -233,15 +217,25 @@ class Admin {
      * how the Alt Text companion started before it had its own dashboard.
      */
     private function get_internal_linking_companion(): array {
+        // WordPress.org installs use the opptiai-internal-linking/ folder;
+        // earlier manual installs used oppti-internal-linking/.
+        $basename = 'opptiai-internal-linking/oppti-internal-linking.php';
+        if ( ! function_exists( 'is_plugin_active' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+        if ( ! is_plugin_active( $basename ) && ! file_exists( WP_PLUGIN_DIR . '/' . $basename )
+            && ( is_plugin_active( 'oppti-internal-linking/oppti-internal-linking.php' ) || file_exists( WP_PLUGIN_DIR . '/oppti-internal-linking/oppti-internal-linking.php' ) ) ) {
+            $basename = 'oppti-internal-linking/oppti-internal-linking.php';
+        }
         $companion = \OptiAI\Core\Module_Registry::detect(
-            'oppti-internal-linking/oppti-internal-linking.php',
+            $basename,
             admin_url( 'admin.php?page=oppti-internal-linking' ),
             'OpptiAI Internal Linking'
         );
         $labels = [
-            'active'    => __( 'Open Internal Linking', 'beepbeep-titles' ),
-            'installed' => __( 'Activate Internal Linking', 'beepbeep-titles' ),
-            'missing'   => __( 'Install Internal Linking', 'beepbeep-titles' ),
+            'active'    => __( 'Open Internal Linking', 'opptiai-titles' ),
+            'installed' => __( 'Activate Internal Linking', 'opptiai-titles' ),
+            'missing'   => __( 'Install Internal Linking', 'opptiai-titles' ),
         ];
         $companion['label'] = $labels[ $companion['state'] ] ?? $companion['label'];
         return $companion;

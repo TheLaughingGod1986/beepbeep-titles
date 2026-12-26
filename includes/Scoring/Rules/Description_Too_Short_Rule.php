@@ -35,7 +35,7 @@ final class Description_Too_Short_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_WARNING,
             25,
-            __( 'This description is quite short and may not use the space search engines give it to explain what the page offers.', 'beepbeep-titles' )
+            __( 'This description is quite short and may not use the space search engines give it to explain what the page offers.', 'opptiai-titles' )
         );
     }
 }

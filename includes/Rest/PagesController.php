@@ -22,7 +22,12 @@ class PagesController {
     /** Statuses the Library can read/edit: live pages plus pre-publish drafts. */
     private const EDITABLE_STATUSES = [ 'publish', 'draft', 'pending', 'future' ];
 
-    public function __construct( private readonly Client $client ) {}
+    /** @var Client */
+    private $client;
+
+    public function __construct( Client $client ) {
+        $this->client = $client;
+    }
 
     public function get_pages( \WP_REST_Request $req ): \WP_REST_Response {
         $scanner = new Scanner();
@@ -42,18 +47,18 @@ class PagesController {
         ] );
     }
 
-    public function get_page( \WP_REST_Request $req ): \WP_REST_Response|\WP_Error {
+    public function get_page( \WP_REST_Request $req ) {
         $post = get_post( (int) $req['id'] );
         if ( ! $post || ! in_array( $post->post_status, self::EDITABLE_STATUSES, true ) ) {
-            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'beepbeep-titles' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'opptiai-titles' ), [ 'status' => 404 ] );
         }
         return new \WP_REST_Response( ( new Scanner() )->format_post( $post ) );
     }
 
-    public function update_page( \WP_REST_Request $req ): \WP_REST_Response|\WP_Error {
+    public function update_page( \WP_REST_Request $req ) {
         $post = get_post( (int) $req['id'] );
         if ( ! $post || ! in_array( $post->post_status, self::EDITABLE_STATUSES, true ) ) {
-            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'beepbeep-titles' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'beepti_not_found', __( 'Page not found.', 'opptiai-titles' ), [ 'status' => 404 ] );
         }
 
         $title = $req->get_param( 'seo_title' );
@@ -100,7 +105,7 @@ class PagesController {
                     'time'    => $time,
                     'ago'     => $time > 0
                         /* translators: %s: human-readable time difference, e.g. "5 mins". */
-                        ? sprintf( __( '%s ago', 'beepbeep-titles' ), human_time_diff( $time, $now ) )
+                        ? sprintf( __( '%s ago', 'opptiai-titles' ), human_time_diff( $time, $now ) )
                         : '',
                 ];
             },
@@ -129,6 +134,7 @@ class PagesController {
         $settings               = SettingsSanitizer::normalize_settings( $settings );
         $settings['seo_plugin'] = MetaWriter::active();
         $settings['connected']  = $this->client->has_license();
+        $settings['usage_stats_opt_in'] = 'yes' === get_option( Telemetry::CONSENT_OPTION, '' );
         $settings['available_post_types'] = array_map(
             static function ( string $slug ): array {
                 $object = get_post_type_object( $slug );
@@ -155,6 +161,12 @@ class PagesController {
 
         $current = SettingsSanitizer::normalize_settings( $current );
         update_option( 'beepti_settings', $current );
+        // Usage-stats consent lives in its own option; stored only when the user saves the toggle.
+        if ( array_key_exists( 'usage_stats_opt_in', $incoming ) ) {
+            $opt_in = filter_var( $incoming['usage_stats_opt_in'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
+            Telemetry::set_consent( true === $opt_in, 'settings' );
+        }
+        $current['usage_stats_opt_in'] = 'yes' === get_option( Telemetry::CONSENT_OPTION, '' );
         // Immediately reconcile the scheduled-scan cron if scan_daily changed,
         // rather than waiting for the next request's init to notice the drift.
         \BeepBeep_Titles\Plugin::sync_scheduled_scan();
@@ -162,6 +174,10 @@ class PagesController {
             'keys' => array_keys( SettingsSanitizer::sanitize_patch( $incoming ) ),
         ] );
         if ( array_key_exists( 'auto_generate', $incoming ) ) {
+            // A fresh switch-on retries straight away rather than waiting out a pause.
+            if ( ! empty( $current['auto_generate'] ) ) {
+                \BeepBeep_Titles\AutopilotGuard::resume();
+            }
             Telemetry::capture( 'autopilot_toggled', [
                 'enabled' => ! empty( $current['auto_generate'] ),
             ] );

@@ -23,18 +23,18 @@ class Health_Score {
 	public static function label( $score ) {
 		$score = (int) $score;
 		if ( $score <= 39 ) {
-			return __( 'Poor', 'optiai-core' );
+			return __( 'Poor', 'opptiai-titles' );
 		}
 		if ( $score <= 59 ) {
-			return __( 'Needs work', 'optiai-core' );
+			return __( 'Needs work', 'opptiai-titles' );
 		}
 		if ( $score <= 74 ) {
-			return __( 'Fair', 'optiai-core' );
+			return __( 'Fair', 'opptiai-titles' );
 		}
 		if ( $score <= 89 ) {
-			return __( 'Good', 'optiai-core' );
+			return __( 'Good', 'opptiai-titles' );
 		}
-		return __( 'Excellent', 'optiai-core' );
+		return __( 'Excellent', 'opptiai-titles' );
 	}
 
 	/**
@@ -61,7 +61,7 @@ class Health_Score {
 	public static function disclaimer() {
 		return __(
 			'This is an OpptiAI health indicator based on the checks in this plugin, not a formal certification or a ranking guarantee. Improving these issues may strengthen accessibility, search visibility and content quality.',
-			'optiai-core'
+			'opptiai-titles'
 		);
 	}
 

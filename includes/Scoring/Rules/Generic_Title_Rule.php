@@ -33,7 +33,7 @@ final class Generic_Title_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_WARNING,
             20,
-            __( 'This title is generic and could belong to almost any page. A more specific title helps both users and search engines understand what makes this page different.', 'beepbeep-titles' )
+            __( 'This title is generic and could belong to almost any page. A more specific title helps both users and search engines understand what makes this page different.', 'opptiai-titles' )
         );
     }
 }

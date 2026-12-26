@@ -14,4 +14,8 @@ module.exports = {
 		'/node_modules/',
 		'/.claude/',
 	],
+	moduleNameMapper: {
+		...( defaultConfig.moduleNameMapper || {} ),
+		'^@wordpress/i18n$': '<rootDir>/tests/js/wordpress-i18n-stub.js',
+	},
 };

@@ -1,6 +1,6 @@
 {
   "name": "beepbeep-titles",
-  "version": "1.0.26",
+  "version": "1.0.33",
   "description": "AI title and meta description generator for WordPress",
   "private": true,
   "scripts": {
@@ -20,8 +20,5 @@
   },
   "devDependencies": {
     "@wordpress/scripts": "^30.0.0"
-  },
-  "dependencies": {
-    "posthog-js": "^1.418.13"
   }
 }

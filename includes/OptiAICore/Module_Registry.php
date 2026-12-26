@@ -61,7 +61,7 @@ class Module_Registry {
 		if ( is_plugin_active( $basename ) ) {
 			return array(
 				'state' => 'active',
-				'label' => __( 'Open', 'optiai-core' ),
+				'label' => __( 'Open', 'opptiai-titles' ),
 				'icon'  => 'external',
 				'url'   => $dashboard_url,
 			);
@@ -70,7 +70,7 @@ class Module_Registry {
 		if ( file_exists( WP_PLUGIN_DIR . '/' . $basename ) ) {
 			return array(
 				'state' => 'installed',
-				'label' => __( 'Activate', 'optiai-core' ),
+				'label' => __( 'Activate', 'opptiai-titles' ),
 				'icon'  => 'play',
 				'url'   => add_query_arg(
 					array(
@@ -84,7 +84,7 @@ class Module_Registry {
 
 		return array(
 			'state' => 'missing',
-			'label' => __( 'Install', 'optiai-core' ),
+			'label' => __( 'Install', 'opptiai-titles' ),
 			'icon'  => 'upload',
 			'url'   => add_query_arg(
 				array(

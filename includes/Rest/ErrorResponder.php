@@ -9,6 +9,8 @@ namespace BeepBeep_Titles\Rest;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once dirname( __DIR__ ) . '/UserFacingErrors.php';
+
 class ErrorResponder {
 
     /**
@@ -21,10 +23,15 @@ class ErrorResponder {
         $status = (int) ( $data['status'] ?? 500 );
         $code   = (string) ( $data['code'] ?? 'API_ERROR' );
 
+        $message = $error->get_error_message();
+        if ( \BeepBeep_Titles\UserFacingErrors::is_provider_failure_code( $code, $status ) ) {
+            $message = \BeepBeep_Titles\UserFacingErrors::provider_unavailable_message();
+        }
+
         $body = [
             'success' => false,
             'code'    => $code,
-            'message' => $error->get_error_message(),
+            'message' => $message,
         ];
         if ( isset( $data['entitlement_state'] ) ) {
             $body['entitlement_state'] = $data['entitlement_state'];

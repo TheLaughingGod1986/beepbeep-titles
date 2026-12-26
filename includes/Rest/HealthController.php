@@ -26,7 +26,12 @@ class HealthController {
 
     private const MODULE = 'titles';
 
-    public function __construct( private readonly Client $client ) {}
+    /** @var Client */
+    private $client;
+
+    public function __construct( Client $client ) {
+        $this->client = $client;
+    }
 
     /**
      * Hero Score card data: score, band label, trend, last scan, counts.
@@ -57,7 +62,7 @@ class HealthController {
             'status'                => $scanned ? $summary['status'] : 'unknown',
             'label'                 => $scanned
                 ? Health_Score::label( $summary['score'] )
-                : __( 'Not scanned', 'beepbeep-titles' ),
+                : __( 'Not scanned', 'opptiai-titles' ),
             'trend'                 => $scanned ? Health_Score::trend( $summary['score'], $prev ) : null,
             'scanned'               => $scanned,
             'items_scanned'         => $summary['total'],
@@ -280,7 +285,7 @@ class HealthController {
 
         if ( ! \OptiAI\Core\Scan\Schema::items_table_exists() ) {
             return new \WP_REST_Response( [
-                'score' => 0, 'label' => __( 'Not scanned', 'beepbeep-titles' ), 'items_scanned' => 0,
+                'score' => 0, 'label' => __( 'Not scanned', 'opptiai-titles' ), 'items_scanned' => 0,
                 'scanned' => false,
                 'disclaimer' => AEO_Scoring_Engine::disclaimer(),
             ] );
@@ -303,7 +308,7 @@ class HealthController {
         if ( empty( $scores ) ) {
             return new \WP_REST_Response( [
                 'score'         => 0,
-                'label'         => __( 'Not scanned', 'beepbeep-titles' ),
+                'label'         => __( 'Not scanned', 'opptiai-titles' ),
                 'items_scanned' => 0,
                 'scanned'       => false,
                 'disclaimer'    => AEO_Scoring_Engine::disclaimer(),

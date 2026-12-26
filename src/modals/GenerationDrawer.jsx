@@ -2,8 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { Icon, Button, Progress, PageAvatar } from '../components';
 import { generateSingle, submitJob, updatePage } from '../api';
 import { pollUntilComplete } from '../jobs';
-import { isPaywall, errorToast } from '../errors';
+import { isPaywall, needsAccount, errorToast, isProviderFailure, userFacingGenerationRowMessage, isRateLimitError, RATE_LIMIT_TITLE, RATE_LIMIT_MESSAGE, PROVIDER_UNAVAILABLE_TITLE, PROVIDER_UNAVAILABLE_RETRY } from '../errors';
 import { contentSubtitle } from '../contentType';
+import { __ } from '@wordpress/i18n';
+import { internalLinkingNextAudit } from '../quota';
+import { AUTOPILOT_INVITE_LINE, AUTOPILOT_INVITE_ACTION, autopilotInviteSeen, markAutopilotInviteSeen, shouldInviteAutopilot } from '../autopilotInvite';
 
 /* ── Generation drawer ─────────────────────────────────────────────── */
 const ASSISTANT_PHRASES = [
@@ -45,7 +48,7 @@ const itemToResult = ( item, pageById ) => {
         title:     item.title ?? '',
         meta:      item.meta ?? '',
         error:     item.error ?? '',
-        errorCode: item.errorCode ?? '',
+        errorCode: item.errorCode ?? item.error_code ?? '',
     };
 };
 
@@ -81,10 +84,20 @@ const startBulkJob = ( key, postIds ) => {
     return p;
 };
 
-export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, onApiError, onEntitlement, onToast }) => {
+export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, onNeedsAccount, onApiError, onEntitlement, onToast, internalLinkingCompanion, autopilotInviteAllowed = false, onAutopilot }) => {
     const [phase, setPhase]     = useState( 'idle' ); // idle | thinking | done
     const [results, setResults] = useState( [] );
     const pagesKey = ( pages || [] ).map( ( p ) => p.id ).join( ',' );
+    // One Autopilot line after the first applied title: read the local "seen"
+    // flag each time the drawer opens, and set it once the line has shown.
+    const [inviteSeen, setInviteSeen] = useState( true );
+    useEffect( () => { if ( open ) setInviteSeen( autopilotInviteSeen() ); }, [open] );
+    const showAutopilotInvite = phase === 'done' && shouldInviteAutopilot( {
+        successfulCount: results.filter( ( r ) => r.status === 'completed' ).length,
+        autopilotOn: ! autopilotInviteAllowed,
+        seen: inviteSeen,
+    } );
+    useEffect( () => { if ( showAutopilotInvite ) markAutopilotInviteSeen(); }, [showAutopilotInvite] );
 
     useEffect( () => {
         if ( !open ) {
@@ -149,6 +162,13 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                 if ( !controller.signal.aborted ) setPhase( 'done' );
             } catch ( err ) {
                 if ( controller.signal.aborted || err?.name === 'AbortError' ) return;
+                if ( needsAccount( err ) && onNeedsAccount ) {
+                    // Guest first result not available (or used up): ask for an
+                    // account and keep the picked page for after connect.
+                    onClose();
+                    onNeedsAccount( pagesSnap[0] || null, err );
+                    return;
+                }
                 if ( isPaywall( err ) ) {
                     onClose();
                     onPaywall?.(
@@ -158,17 +178,17 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                     );
                     return;
                 }
-                // Non-paywall failure: surface a toast, and if it was a single
-                // page show a failed row the user can retry.
+                // Non-paywall failure: surface a toast and mark any page that
+                // does not already have a result as failed. pushResult skips
+                // keys already present, so real successes are kept.
                 onToast?.( errorToast( err ) );
-                if ( pagesSnap.length === 1 ) {
-                    const pg = pagesSnap[0];
+                pagesSnap.forEach( ( pg ) => {
                     pushResult( {
                         key: pg.id, postId: pg.id, url: pg.url, section: pg.section, type: pg.type,
                         hue: pg.hue ?? 220, status: 'failed',
-                        errorCode: err?.code || 'ERROR', error: err?.message || '',
+                        errorCode: err?.code || '', error: err?.message || '',
                     } );
-                }
+                } );
                 setPhase( 'done' );
             }
         };
@@ -195,20 +215,33 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
     const successfulCount = results.filter( r => r.status === 'completed' ).length;
     const failedCount = results.filter( r => r.status === 'failed' ).length;
     const hasFailures = allDone && failedCount > 0;
+    const noneSucceeded = allDone && successfulCount === 0;
+    // Provider headline/footer only when every failure is a provider
+    // failure. A 401 license error, or a mix of reasons, keeps the
+    // 1.0.32 "No pages improved" heading.
+    const providerOutage = noneSucceeded
+        && results.length > 0
+        && results.every( ( r ) => r.status === 'failed' && isProviderFailure( r ) );
     const revealedIds = new Set( results.map( r => r.postId ) );
     const upcoming   = !allDone ? pages.find( p => !revealedIds.has( p.id ) ) : null;
 
     const headlinePrimary = allDone
-        ? hasFailures
-            ? successfulCount > 0
-                ? `${successfulCount} of ${total} pages improved`
-                : 'No pages improved'
-            : `${total} page${total === 1 ? '' : 's'} processed`
+        ? providerOutage
+            ? PROVIDER_UNAVAILABLE_TITLE
+            : noneSucceeded
+                ? 'No pages improved'
+                : hasFailures
+                    ? `${successfulCount} of ${total} pages improved`
+                    : `${successfulCount} page${successfulCount === 1 ? '' : 's'} processed`
         : `${done} of ${total} complete`;
 
-    const completionLabel = hasFailures
-        ? ( successfulCount > 0 ? 'Completed with issues' : 'Generation failed' )
-        : 'Pass complete';
+    const completionLabel = providerOutage
+        ? ''
+        : noneSucceeded
+            ? 'Generation failed'
+            : hasFailures
+                ? 'Completed with issues'
+                : 'Pass complete';
 
     const remaining = total - done;
     const footerStatus = allDone
@@ -241,10 +274,12 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                 <div style={{ padding: '18px 22px 14px', borderBottom: '1px solid var(--hairline)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                     <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                            <Icon name={hasFailures ? 'alert' : allDone ? 'check' : 'sparkles'} size={13} style={{ color: hasFailures ? 'var(--warn-ink)' : allDone ? 'var(--ok-ink)' : 'var(--primary)' }}/>
-                            <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                                {allDone ? completionLabel : 'Today\'s pass'}
-                            </span>
+                            <Icon name={noneSucceeded || hasFailures ? 'alert' : allDone ? 'check' : 'sparkles'} size={13} style={{ color: noneSucceeded || hasFailures ? 'var(--warn-ink)' : allDone ? 'var(--ok-ink)' : 'var(--primary)' }}/>
+                            {!( allDone && !completionLabel ) && (
+                                <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                                    {allDone ? completionLabel : 'Today\'s pass'}
+                                </span>
+                            )}
                         </div>
                         <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' }}>{headlinePrimary}</div>
                     </div>
@@ -254,25 +289,37 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
                 </div>
 
                 <div style={{ padding: '10px 22px', borderBottom: '1px solid var(--hairline)' }}>
-                    <Progress value={done} max={total} tone={hasFailures ? 'warn' : allDone ? 'ok' : 'primary'} height={6}/>
+                    <Progress value={providerOutage ? 0 : done} max={total} tone={noneSucceeded || hasFailures ? 'warn' : allDone ? 'ok' : 'primary'} height={6}/>
                 </div>
 
                 <div aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '4px 22px 12px' }}>
                     {results.map( ( r, i ) => (
                         <GenResultRow key={r.key} result={r} index={i} last={i === results.length - 1 && phase !== 'thinking'}
+                            providerTitleVisible={providerOutage}
                             onEntitlement={onEntitlement} onApiError={onApiError} onToast={onToast}/>
                     ) )}
                     {phase === 'thinking' && upcoming && (
                         <GenPlaceholderRow page={upcoming} index={done}/>
+                    )}
+                    {showAutopilotInvite && (
+                        <div data-beepti-autopilot-invite="" style={{ margin: '12px 0 4px', padding: '10px 12px', background: 'var(--primary-soft)', border: '1px solid var(--primary-border)', borderRadius: 'var(--r-sm)', fontSize: 12.5, color: 'var(--primary-ink)', lineHeight: 1.45, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <span>{AUTOPILOT_INVITE_LINE}</span>
+                            <Button variant="secondary" size="sm" onClick={() => { onComplete?.( { total, successfulCount, failedCount } ); onAutopilot?.(); }}>{AUTOPILOT_INVITE_ACTION}</Button>
+                        </div>
+                    )}
+                    {allDone && successfulCount > 0 && (
+                        <NextAuditCard companion={internalLinkingCompanion}/>
                     )}
                 </div>
 
                 <div style={{ padding: '12px 22px', borderTop: '1px solid var(--hairline)', background: 'var(--surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                     {allDone ? (
                         <>
-                            <div style={{ fontSize: 12, color: hasFailures ? 'var(--warn-ink)' : 'var(--ok-ink)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                <Icon name={hasFailures ? 'alert' : 'trend'} size={13}/>
-                                {hasFailures ? (
+                            <div style={{ fontSize: 12, color: noneSucceeded || hasFailures ? 'var(--warn-ink)' : 'var(--ok-ink)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <Icon name={noneSucceeded || hasFailures ? 'alert' : 'trend'} size={13}/>
+                                {providerOutage ? (
+                                    <span>{PROVIDER_UNAVAILABLE_RETRY}</span>
+                                ) : hasFailures ? (
                                     <span><strong>{successfulCount} succeeded</strong> · {failedCount} need{failedCount === 1 ? 's' : ''} retry</span>
                                 ) : (
                                     <span>Coverage <strong>+{successfulCount} page{successfulCount !== 1 ? 's' : ''}</strong> · streak extended</span>
@@ -295,7 +342,7 @@ export const GenerationDrawer = ({ open, pages, onClose, onComplete, onPaywall, 
     );
 };
 
-const GenResultRow = ({ result, index, last, onEntitlement, onApiError, onToast }) => {
+const GenResultRow = ({ result, index, last, providerTitleVisible, onEntitlement, onApiError, onToast }) => {
     const [title, setTitle]   = useState( result.title );
     const [meta, setMeta]     = useState( result.meta );
     const [status, setStatus] = useState( result.status );
@@ -377,7 +424,14 @@ const GenResultRow = ({ result, index, last, onEntitlement, onApiError, onToast 
                         <div style={{ marginTop: 6 }}>
                             <div style={{ padding: '10px 12px', background: 'var(--danger-soft)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm)', fontSize: 12, color: 'var(--danger-ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <Icon name="alert" size={13}/>
-                                <span>Couldn't generate · <span className="mono">{result.errorCode || 'ERROR'}</span></span>
+                                {isRateLimitError( result ) ? (
+                                    <span>
+                                        <strong style={{ display: 'block' }}>{RATE_LIMIT_TITLE}</strong>
+                                        <span>{RATE_LIMIT_MESSAGE}</span>
+                                    </span>
+                                ) : (
+                                    <span>{userFacingGenerationRowMessage( result, { titleVisible: providerTitleVisible } )}</span>
+                                )}
                             </div>
                             <div style={{ marginTop: 6 }}>
                                 <Button variant="ghost" size="sm" icon="refresh" disabled={busy !== 'idle'} onClick={handleRetry}>
@@ -456,6 +510,29 @@ const GenPlaceholderRow = ({ page }) => {
                     </div>
                 </div>
             </div>
+        </div>
+    );
+};
+
+/** Done-screen "Next free audit" card → OpptiAI Internal Linking (hidden when active). */
+const NextAuditCard = ( { companion } ) => {
+    const { show, url } = internalLinkingNextAudit( companion );
+    if ( ! show ) return null;
+    return (
+        <div className="beepti-next-audit" style={{ marginTop: 14, padding: '14px 16px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-2)' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 4 }}>
+                {__( 'Next free audit', 'opptiai-titles' )}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
+                {__( 'Titles done. Check your internal links next.', 'opptiai-titles' )}
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.5, marginBottom: 10 }}>
+                {__( 'OpptiAI Internal Linking scans your site for free and shows the orphan pages no other page links to.', 'opptiai-titles' )}
+            </div>
+            <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600, color: 'var(--primary-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {__( 'Get the free Internal Linking audit', 'opptiai-titles' )}
+                <Icon name="arrow-right" size={13}/>
+            </a>
         </div>
     );
 };

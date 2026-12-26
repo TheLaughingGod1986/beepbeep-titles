@@ -34,7 +34,7 @@ final class Unresolved_Placeholder_Rule implements Rule_Interface {
             $this->get_code(),
             Issue::SEVERITY_CRITICAL,
             30,
-            __( 'This description appears to contain an unresolved shortcode or template tag that is being shown to visitors instead of real content.', 'beepbeep-titles' )
+            __( 'This description appears to contain an unresolved shortcode or template tag that is being shown to visitors instead of real content.', 'opptiai-titles' )
         );
     }
 }

@@ -22,17 +22,22 @@ defined( 'ABSPATH' ) || exit;
 
 class SupportController {
 
-    /** Where contact-form messages are delivered. */
-    private const SUPPORT_INBOX = 'benoats86@gmail.com';
+    /** Default inbox for contact-form messages (see BEEPTI_SUPPORT_EMAIL). */
+    public const DEFAULT_SUPPORT_INBOX = 'support@oppti.dev';
 
-    public function __construct( private readonly Client $client ) {}
+    /** @var Client */
+    private $client;
 
-    public function contact( \WP_REST_Request $req ): \WP_REST_Response|\WP_Error {
+    public function __construct( Client $client ) {
+        $this->client = $client;
+    }
+
+    public function contact( \WP_REST_Request $req ) {
         $message = trim( (string) $req->get_param( 'message' ) );
         if ( $message === '' ) {
             return new \WP_Error(
                 'beepti_empty_message',
-                __( 'Please enter a message before sending.', 'beepbeep-titles' ),
+                __( 'Please enter a message before sending.', 'opptiai-titles' ),
                 [ 'status' => 400 ]
             );
         }
@@ -68,7 +73,7 @@ class SupportController {
             // We logged it locally, but couldn't hand it to the mail server.
             return new \WP_Error(
                 'beepti_mail_failed',
-                __( "We couldn't send your message right now. It's been saved — please try again shortly or email support directly.", 'beepbeep-titles' ),
+                __( "We couldn't send your message right now. It's been saved. Please try again later or email support directly.", 'opptiai-titles' ),
                 [ 'status' => 502 ]
             );
         }
@@ -79,7 +84,7 @@ class SupportController {
             'sent'    => true,
             'message' => ! is_wp_error( $backend ) && isset( $backend['message'] )
                 ? (string) $backend['message']
-                : __( 'Thanks! Your message has been sent to support.', 'beepbeep-titles' ),
+                : __( 'Thanks! Your message has been sent to support.', 'opptiai-titles' ),
         ] );
     }
 
@@ -89,6 +94,17 @@ class SupportController {
      *
      * @return array<string,mixed>
      */
+    /**
+     * Where contact-form messages are delivered: BEEPTI_SUPPORT_EMAIL, then the
+     * 'beepti_contact_support_recipient' filter. Falls back to the default
+     * inbox if the result is not a valid address.
+     */
+    public static function support_inbox(): string {
+        $inbox = defined( 'BEEPTI_SUPPORT_EMAIL' ) ? (string) BEEPTI_SUPPORT_EMAIL : self::DEFAULT_SUPPORT_INBOX;
+        $inbox = sanitize_email( (string) apply_filters( 'beepti_contact_support_recipient', $inbox ) );
+        return is_email( $inbox ) ? $inbox : self::DEFAULT_SUPPORT_INBOX;
+    }
+
     private function diagnostics( string $reply_email ): array {
         global $wp_version;
 
@@ -124,7 +140,7 @@ class SupportController {
         $site    = get_bloginfo( 'name' );
         $subject = sprintf(
             /* translators: %s: site name. */
-            __( '[OpptiAI Titles] Support request from %s', 'beepbeep-titles' ),
+            __( '[OpptiAI Titles] Support request from %s', 'opptiai-titles' ),
             $site
         );
 
@@ -163,10 +179,10 @@ class SupportController {
         // default From handle the envelope sender (avoids SPF/DMARC spoofing).
         $headers = [ sprintf( 'Reply-To: %s <%s>', $name, $email ) ];
 
-        return (bool) wp_mail( self::SUPPORT_INBOX, $subject, $body, $headers );
+        return (bool) wp_mail( self::support_inbox(), $subject, $body, $headers );
     }
 
-    private function send_backend_contact( string $name, string $email, string $message, array $diagnostics ): array|\WP_Error {
+    private function send_backend_contact( string $name, string $email, string $message, array $diagnostics ) {
         global $wp_version;
 
         $body_message = $message;
@@ -181,7 +197,7 @@ class SupportController {
             'message'           => $body_message,
             'wp_version'        => (string) $wp_version,
             'plugin_version'    => BEEPTI_VERSION,
-            'support_recipient' => self::SUPPORT_INBOX,
+            'support_recipient' => self::support_inbox(),
             'include_logs'      => '1',
             'diagnostic_bundle' => $this->diagnostic_bundle( $diagnostics ),
         ] );

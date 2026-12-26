@@ -77,6 +77,7 @@ jobs:
           wp core version
           wp option update qa_reset_time '2099-01-01T00:00:00.000Z'
           wp option update beepti_license_key synthetic-qa
+          wp option patch update beepti_settings onboarding_complete true --format=json
           wp option update beepbeepai_license_key synthetic-qa
           wp option update beepbeepai_license_data '{"organization":{"plan":"free","limit":25,"used":25},"site":{"id":"synthetic-site"}}' --format=json
           wp option update beepbeepai_user_data '{"email":"qa@example.test","plan":"free","id":"synthetic-admin"}' --format=json

@@ -134,6 +134,14 @@ To point the plugin at a staging or self-hosted backend, add this to `wp-config.
 
 == Frequently Asked Questions ==
 
+= Can I get a reminder when my credits reset? =
+
+When your dashboard shows a confirmed reset time, you can download a calendar file and add it to your calendar. Times are shown in UTC.
+
+Site administrators can also request one email to their own WordPress profile address. Email reminders are off by default. Choose "Cancel email reminder" on the dashboard to cancel. If both OpptiAI Alt Text and OpptiAI Titles support reminders on the same site, you can cancel from either dashboard.
+
+Your site uses WP-Cron and WordPress mail to send the reminder. Delivery depends on your site's mail settings and may be delayed on quiet sites. You need to request a new reminder for each reset.
+
 = Do I need an account to run the SEO health check? =
 
 No. The health check, reports and manual editing run in WordPress without an account. An OpptiAI account is only needed when you ask for AI suggestions.
@@ -198,6 +206,9 @@ WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain is
 == Changelog ==
 
 = 1.0.33 =
+* See your next confirmed credit reset time and download a calendar reminder.
+* Site administrators can request or cancel a one-time email reminder.
+* See your options when you have too few credits left for a full page.
 * Fixed: show one clear message when titles can't be generated, instead of a success message.
 * Improved: choosing a plan before you have an account now opens Create account, and keeps your chosen plan through sign-up.
 * Improved: after checkout, your plan shows as pending until payment is confirmed, then as active.
@@ -333,8 +344,9 @@ WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain is
 * Plugin Check and WordPress.org packaging readiness.
 
 == Upgrade Notice ==
+
 = 1.0.33 =
-Shows one clear message when titles can't be generated, keeps your chosen plan through sign-up, and shows your plan as pending until payment is confirmed.
+See when credits reset, set an optional reminder, and keep your chosen plan through sign-up.
 
 = 1.0.32 =
 Runs on PHP 7.4 and newer, opens the Library ready to optimise after you connect, and asks before sharing any usage stats.

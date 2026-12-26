@@ -39,7 +39,7 @@ export function limitHitBody( pagesNeeding ) {
 export function limitHitReset( trigger ) {
     return trigger === 'daily-limit'
         ? ''
-        : __( 'Your allowance resets at the start of next month.', 'opptiai-titles' );
+        : __( 'Your credits renew monthly. You can still scan and edit manually.', 'opptiai-titles' );
 }
 
 export const SEE_PLANS_LABEL = __( 'See plans', 'opptiai-titles' );

@@ -1,0 +1,40 @@
+name: Candidate ZIP validation
+on:
+  pull_request:
+  push:
+    branches: ['qa/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build and inspect candidate archive
+        run: |
+          bash scripts/build-release-zip.sh
+          zip="$(find dist -maxdepth 1 -name 'opptiai-titles-*.zip' -print -quit)"
+          test -n "$zip"
+          unzip -t "$zip"
+          unzip -Z1 "$zip" > "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'opptiai-titles/beepbeep-titles.php' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'opptiai-titles/readme.txt' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'opptiai-titles/uninstall.php' "$RUNNER_TEMP/zip-files.txt"
+          if grep -Ev '^opptiai-titles/' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Unexpected top-level archive entry"
+            exit 1
+          fi
+          if grep -Ei '(^|/)([.]git|[.]env([.]|$)|node_modules|tests|docs|AGENTS[.]md|HANDOVER[^/]*[.]md|COPY-FOR-MARKETING[.]md)(/|$)' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Release candidate contains development-only files"
+            exit 1
+          fi
+          unzip -p "$zip" 'opptiai-titles/build/*.js' > "$RUNNER_TEMP/shipped.js"
+          grep -Fq 'opptiai-credits.ics' "$RUNNER_TEMP/shipped.js"
+          grep -Fq 'BEGIN:VCALENDAR' "$RUNNER_TEMP/shipped.js"

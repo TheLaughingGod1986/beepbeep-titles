@@ -111,6 +111,7 @@ class Admin {
             ],
             'accountEmail' => $client->get_account_email(),
             'connected'  => $client->has_license(),
+            'creditReminder' => Credit_Reminder::controls(),
             'licenseAdopted' => $adopted,
             'seoPlugin'  => MetaWriter::active(),
             'settings'   => $settings,

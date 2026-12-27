@@ -368,12 +368,8 @@ export default function App() {
 
     /** Onboarding's "choose what to scan" step — persists before the first scan runs. */
     const handleSaveScanScope = async ( postTypes ) => {
-        try {
-            await saveSettings( { scan_post_types: postTypes } );
-            setSettings( s => ( { ...s, scan_post_types: postTypes } ) );
-        } catch ( e ) {
-            // Non-fatal — the scan still runs against every post type.
-        }
+        await saveSettings( { scan_post_types: postTypes } );
+        setSettings( s => ( { ...s, scan_post_types: postTypes } ) );
     };
 
     const loadAeo = async () => {
@@ -417,13 +413,13 @@ export default function App() {
     };
 
     /**
-     * Onboarding's "Run My Free Health Check" — deliberately lighter than
-     * handleFullScan: only the two calls the results screen needs (score +
-     * issue count), not the whole library/activity/queue reload.
+     * Onboarding's free scan refreshes the dashboard recommendations and score
+     * before the wizard offers to open them, without triggering AI generation.
      */
     const handleOnboardingScan = async () => {
         const scan = await runHealthScan();
-        loadPriorities();
+        await Promise.all( [ loadHealth(), loadPriorities() ] );
+        loadAeo();
         return { health: scan };
     };
 
@@ -1020,13 +1016,12 @@ export default function App() {
                 availablePostTypes={settings?.available_post_types || []}
                 onSaveScanScope={handleSaveScanScope}
                 onComplete={async () => {
-                    try {
-                        await saveSettings( { onboarding_complete: true } );
-                        setSettings( s => ( { ...s, onboarding_complete: true } ) );
-                    } catch ( e ) {}
+                    await saveSettings( { onboarding_complete: true } );
+                    setSettings( s => ( { ...s, onboarding_complete: true } ) );
                     track( 'onboarding_completed' );
+                    selectTab( 'dashboard' );
                     setOnboardingOpen( false );
-                    setToast( { message: 'Welcome to OpptiAI Titles', sub: 'Your OpptiAI service credits are ready to use.', icon: 'logo', tone: 'ok' } );
+                    setToast( { message: 'Setup complete', sub: 'Your free health check is ready to review.', icon: 'logo', tone: 'ok' } );
                 }}
             />
 

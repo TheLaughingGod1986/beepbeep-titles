@@ -22,7 +22,7 @@ OpptiAI Titles scans your published pages inside WordPress and gives you a metad
 
 = Features =
 
-**Free SEO health check (no account)**
+**SEO health check (no account)**
 
 Find pages with:
 
@@ -43,7 +43,7 @@ Generate search-friendly SEO titles and meta descriptions from the Dashboard or 
 
 OpptiAI Titles does not replace your SEO suite. It detects which SEO plugin is active and writes metadata through it.
 
-**Manual editing, free**
+**Manual editing (no account)**
 
 Edit titles and meta descriptions yourself from one list, without opening each page.
 
@@ -167,15 +167,15 @@ Yes. You can request AI-generated SEO titles and meta descriptions from the Dash
 
 = Can it generate meta descriptions automatically? =
 
-Yes, with Autopilot on a **Starter, Growth or Agency** plan. Autopilot requests titles and descriptions from the external service when new content is published. Free users can still scan, edit manually and generate on demand, one page at a time or in bulk.
+Yes, with Autopilot on a **Starter, Growth or Agency** plan. Autopilot requests titles and descriptions from the external service when new content is published. You can still scan and edit manually without an account. AI generation on demand is free to try with an OpptiAI account, one page at a time or in bulk.
 
 = Do I need a paid plan to use the plugin? =
 
 No. Scanning, full reports, manual metadata editing and settings need no account. AI generation, including bulk, is free to try with an OpptiAI account. Autopilot is included in Starter, Growth and Agency.
 
-= Will this guarantee better Google rankings? =
+= Will this improve your Google rankings? =
 
-No plugin can guarantee rankings. Better titles and descriptions can help improve **search appearance** and click-through potential when your pages already rank.
+No plugin can promise rankings. Better titles and descriptions can help improve **search appearance** and click-through potential when your pages already rank.
 
 = What data is removed on uninstall? =
 

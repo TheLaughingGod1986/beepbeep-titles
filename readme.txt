@@ -1,6 +1,6 @@
 === OpptiAI Titles – AI SEO Titles and Meta Descriptions ===
 Contributors: beepbeepv2
-Tags: seo, ai seo, meta description, title tag, site audit
+Tags: seo, ai seo, meta description, seo title, seo titles
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -8,13 +8,13 @@ Stable tag: 1.0.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Free SEO health check, no account: missing, duplicate and wrong-length titles and meta. Works next to Yoast, Rank Math and AIOSEO.
+SEO title and meta description checker: find missing, duplicate and wrong-length titles and descriptions. No account needed.
 
 == Description ==
 
 https://www.youtube.com/watch?v=zUo5rRgYCZ4
 
-**Free SEO health check, no account needed: find missing, duplicate and wrong-length titles and meta descriptions. Works next to Yoast, Rank Math and AIOSEO.**
+**SEO title and meta description check, no account needed: find missing, duplicate and wrong-length titles and descriptions. Works next to Yoast, Rank Math and AIOSEO.**
 
 OpptiAI Titles scans your published pages inside WordPress and gives you a metadata health score, a list of the pages that need attention, and the order to fix them in. The scan is local and does not need an account. When you want help writing, connect a free OpptiAI account and generate SEO titles and meta descriptions. They're saved through the SEO plugin you already use, and you can edit or undo them.
 
@@ -22,7 +22,7 @@ OpptiAI Titles scans your published pages inside WordPress and gives you a metad
 
 = Features =
 
-**Free SEO health check (no account)**
+**SEO health check (no account)**
 
 Find pages with:
 
@@ -43,21 +43,20 @@ Generate search-friendly SEO titles and meta descriptions from the Dashboard or 
 
 OpptiAI Titles does not replace your SEO suite. It detects which SEO plugin is active and writes metadata through it.
 
-**Manual editing, free**
+**Manual editing (no account)**
 
 Edit titles and meta descriptions yourself from one list, without opening each page.
 
 **Bulk optimisation**
 
-Select many pages, and generate titles and meta descriptions in one run. You can edit any of them afterwards. Bulk works within your free allowance once your account is connected, and paid plans raise the allowance.
+Select many pages, and generate titles and meta descriptions in one run. You can edit any of them afterwards. Bulk works within your allowance once your account is connected.
 
 **Autopilot (paid)**
 
 Autopilot writes titles and meta descriptions for new posts when they're published, in the tone you choose. Included in Starter, Growth and Agency.
 
-**Lightweight**
+**Simple to use**
 
-* Minimal performance impact
 * Simple setup
 * Local system fonts, no remote font loading
 
@@ -76,10 +75,10 @@ Autopilot writes titles and meta descriptions for new posts when they're publish
 * **All in One SEO (AIOSEO):** native AIOSEO tables
 * **No SEO plugin:** stores fallback title and meta in post meta
 
-= Free to try, then paid plans =
+= Free to try =
 
-* **Free, no account:** the SEO health check, full reports, manual metadata editing and settings.
-* **Free account:** a monthly allowance of AI generations, used one page at a time or in bulk, performed by the external OpptiAI service.
+* **No account needed:** the SEO health check, full reports, manual metadata editing and settings.
+* **OpptiAI account:** a monthly allowance of AI generations, used one page at a time or in bulk, performed by the external OpptiAI service.
 * **Starter:** a higher allowance and **Autopilot** for newly published posts.
 * **Growth or Agency:** higher allowances and **Autopilot** for newly published posts.
 
@@ -109,11 +108,11 @@ Data sent: Site URL; WordPress, PHP, and plugin versions; a pseudonymous install
 Privacy Policy: https://oppti.dev/privacy
 Terms of Use: https://oppti.dev/terms
 
-Service: PostHog (anonymous usage stats, opt-in only)
+Service: PostHog (usage stats, opt-in only)
 Service URL: https://us.i.posthog.com
 Purpose: Help us understand which features are used so we can improve OpptiAI Titles.
 When data is sent: Only after an administrator chooses "Share usage stats" on the first-run card, or turns on "Share usage stats with OpptiAI" in Settings, Privacy. It is off by default, and nothing is sent or queued before you opt in. Turning it off stops sending immediately.
-Data sent: Anonymous feature usage events (for example, which screen was opened or that a generation finished), the plugin, WordPress and PHP versions, and a pseudonymous installation identifier. Never page content, titles, meta descriptions, URLs, post IDs, search terms or personal data.
+Data sent: Feature usage events (for example, which screen was opened or that a generation finished), the plugin, WordPress and PHP versions, and a pseudonymous installation identifier. Never page content, titles, meta descriptions, URLs, post IDs, search terms or personal data.
 Privacy Policy: https://posthog.com/privacy
 Terms of Use: https://posthog.com/terms
 
@@ -160,7 +159,7 @@ Yes. The plugin analyses existing metadata and suggests improvements rather than
 
 = Is bulk optimisation supported? =
 
-Yes. Generate improvements across many pages in one run, then edit any you want to change. Bulk works on the free plan within your monthly allowance; if a selection needs more than you have left, you can run part of it now or upgrade for a higher allowance.
+Yes. Generate improvements across many pages in one run, then edit any you want to change. Bulk works within your monthly allowance; if a selection needs more than you have left, you can run part of it now.
 
 = Is this an AI title generator for WordPress? =
 
@@ -168,15 +167,15 @@ Yes. You can request AI-generated SEO titles and meta descriptions from the Dash
 
 = Can it generate meta descriptions automatically? =
 
-Yes, with Autopilot on a **Starter, Growth or Agency** plan. Autopilot requests titles and descriptions from the external service when new content is published. Free users can still scan, edit manually and generate on demand, one page at a time or in bulk.
+Yes, with Autopilot on a **Starter, Growth or Agency** plan. Autopilot requests titles and descriptions from the external service when new content is published. You can still scan and edit manually without an account. AI generation on demand is free to try with an OpptiAI account, one page at a time or in bulk.
 
 = Do I need a paid plan to use the plugin? =
 
-No. Scanning, full reports, manual metadata editing and settings are free with no account. AI generation, including bulk, is free to try with a free OpptiAI account. Autopilot needs Starter, Growth or Agency.
+No. Scanning, full reports, manual metadata editing and settings need no account. AI generation, including bulk, is free to try with an OpptiAI account. Autopilot is included in Starter, Growth and Agency.
 
-= Will this guarantee better Google rankings? =
+= Will this improve your Google rankings? =
 
-No plugin can guarantee rankings. Better titles and descriptions can help improve **search appearance** and click-through potential when your pages already rank.
+No plugin can promise rankings. Better titles and descriptions can help improve **search appearance** and click-through potential when your pages already rank.
 
 = What data is removed on uninstall? =
 
@@ -192,8 +191,8 @@ Yes, two more free audits. [OpptiAI Alt Text](https://wordpress.org/plugins/beep
 
 == Screenshots ==
 
-1. Free SEO health check result before you connect an account: health score, missing and duplicate titles and meta descriptions, and the pages to fix first.
-2. OpptiAI Titles Home: metadata health score, today's priorities, coverage stats and optimisation controls.
+1. SEO title and meta description check before you connect an account: health score, missing and duplicate SEO titles and meta descriptions, and the pages to fix first.
+2. OpptiAI Titles Home: SEO title and meta description health score, today's priorities, coverage stats and optimisation controls.
 3. OpptiAI Titles Advanced Library: filter pages needing attention and generate SEO titles or meta descriptions in bulk.
 4. OpptiAI Titles Autopilot: choose a tone and auto-generate on publish (Starter, Growth or Agency).
 5. OpptiAI Titles Settings: account connection, shared OpptiAI credit wallet, notifications and support.

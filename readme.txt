@@ -2,7 +2,7 @@
 Contributors: beepbeepv2
 Tags: seo, ai seo, meta description, seo title, seo titles
 Requires at least: 6.3
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.0.33
 License: GPLv2 or later

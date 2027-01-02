@@ -4,7 +4,7 @@ Tags: seo, ai seo, meta description, seo title, seo titles
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.33
+Stable tag: 1.0.34
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -204,6 +204,9 @@ WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain is
 
 == Changelog ==
 
+= 1.0.34 =
+* The first SEO health check now explains which pages it covers and lets you retry if a scan fails.
+
 = 1.0.33 =
 * See your next confirmed credit reset time and download a calendar reminder.
 * Site administrators can request or cancel a one-time email reminder.
@@ -343,6 +346,9 @@ WordPress.org slug / install folder: `opptiai-titles`. The plugin text domain is
 * Plugin Check and WordPress.org packaging readiness.
 
 == Upgrade Notice ==
+
+= 1.0.34 =
+The first SEO health check now explains which pages it covers and lets you retry if a scan fails.
 
 = 1.0.33 =
 See when credits reset, set an optional reminder, and keep your chosen plan through sign-up.
